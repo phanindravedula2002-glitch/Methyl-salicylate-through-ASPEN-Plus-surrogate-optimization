@@ -1,30 +1,88 @@
-# Optimisation round 1: surrogate, NSGA-II, rigorous validation
+# Surrogate-Assisted Multi-Objective Optimization of the Reactive Distillation Column: Methods, Two Optimization Rounds, and Rigorous Validation
 
-Dataset: 2,000 Aspen cases, of which 1,965 converged (98.2%).
+**Vedula Sairama Srinivasa Phanindra**
+Supporting document to the main study. See the repository README for process background
+and the overall result.
 
-## Feasibility label
+---
 
-"Did Aspen converge" turns out to be a useless label here. 1,965 of the 2,000 cases
-converged, so a classifier gets 98% accuracy by always answering yes and learning
-nothing at all. The label I use instead is converged AND ms_mass_purity >= 0.1, which
-covers 84.7% of the DOE.
+## Abstract
 
-The 0.1 threshold is not a spec I picked out of the air. The purity histogram is bimodal
-with an empty gap in it: 272 cases below 0.1, then 1, 1, 4 and 11 cases spread across
-the whole 0.1 to 0.5 range, then the main body of the data from 0.5 upwards. Any cut
-placed inside that gap gives the same partition. Either the column establishes a
-reactive regime or it does not, and the classifier is learning where that cliff sits.
+This document records the optimization campaign in full, including the results that did
+not work. Surrogate models were fitted to 2,000 rigorous Aspen Plus cases and optimized
+with NSGA-II under feasibility and trust-region constraints. The resulting Pareto front
+predicted 0.937 to 0.999 MS mass purity at 101,746 to 137,490 cal/s of reboiler duty.
+Rigorous re-simulation of ten points on that front returned purities of 0.755 to 0.829
+and duties 50 to 70% higher than predicted: a mean relative error of 21.8% in purity and
+33.5% in duty, and no monotone trend at all along the predicted front. A second round
+added 300 locally resampled cases, tightened the trust region from one neighbour to five,
+and reduced the purity error to 8.1% while finding a genuinely better design (0.9235
+rigorous against 0.799). The duty error worsened to 52.9%, because the duty prediction
+had pinned itself to the training-range clipping floor. The residual gap is attributed to
+dimensionality: with 2,300 points in ten dimensions the median distance to a point's five
+nearest neighbours is 1.5 standard deviations, so no density-based trust region can
+distinguish interpolation from extrapolation. The deliverable is therefore a Pareto front
+computed only from converged Aspen results, containing 31 non-dominated designs with zero
+model error by construction.
 
-Classifier performance: ROC-AUC 0.970, accuracy 0.968.
+---
 
-## Regressors
+## 1. Purpose and scope
+
+The optimization layer has to answer one question: across the ten-dimensional design
+space of the reactive distillation column, what is the achievable trade-off between
+product purity and energy consumption, and which designs sit on it?
+
+A surrogate is used because the rigorous simulator costs seconds to minutes per case and
+fails over large parts of the space, so a direct evolutionary search on Aspen is not
+affordable. The surrogate's job is to make thousands of evaluations cheap. Whether it is
+accurate enough to be believed is the question this document answers, and the answer is
+qualified.
+
+This document covers the surrogate design, the two optimization rounds, the rigorous
+validation of each, and the construction of the final front. The dataset, the model
+corrections that preceded it and the economic basis are covered in
+`docs/REALISM_FIXES.md`, `docs/SIMULATION_AUDIT.md` and the README.
+
+---
+
+## 2. Methodology
+
+### 2.1 Dataset
+
+Round 1 used 2,000 Latin Hypercube cases, of which 1,965 converged (98.2%). Round 2 added
+300 locally resampled cases, of which 294 converged (98.0%), for a combined 2,259
+converged cases out of 2,300.
+
+### 2.2 Feasibility label
+
+The label definition is a methodological choice that matters more than it appears to.
+
+"Did Aspen converge" is not usable. 1,965 of 2,000 cases converged in round 1, so a
+classifier scores 98% accuracy by answering yes every time and learning nothing about the
+design space. The label used instead is **converged AND `ms_mass_purity` >= 0.1**, which
+covers 84.7% of the round-1 DOE and 86.4% of the combined set.
+
+The 0.1 threshold is empirical rather than a specification I selected. The purity
+histogram is bimodal with an empty gap: 272 cases below 0.1, then 1, 1, 4 and 11 cases
+spread across the whole 0.1 to 0.5 range, then the main body of the data from 0.5
+upwards. Any cut placed inside that gap produces the same partition. Physically, the
+column either establishes a reactive regime or it does not, and the classifier is
+learning where that cliff sits. That is the question an optimizer needs answered before
+it spends a function evaluation.
+
+Classifier performance in round 1: ROC-AUC 0.970, accuracy 0.968.
+
+### 2.3 Regressors
 
 One gradient-boosted tree ensemble per target, fitted on the converged subset only.
 `_make_regressor()` prefers `xgboost.XGBRegressor` and falls back to scikit-learn's
 `GradientBoostingRegressor(n_estimators=500, max_depth=4, learning_rate=0.05)` when
 xgboost is not importable. xgboost is not installed in the environment that produced
-these numbers, so every regressor below is the scikit-learn fallback. I confirmed that
-by loading the saved models back out of `models/`.
+these numbers, so every regressor below is the scikit-learn fallback. I confirmed that by
+loading the saved models back out of `models/`.
+
+Round 1, trained on 1,965 converged cases:
 
 | target | R² hold-out | R² 5-fold CV | MAE |
 |---|---|---|---|
@@ -34,166 +92,337 @@ by loading the saved models back out of `models/`.
 | rd_reb_duty | 0.984 | 0.979 ± 0.005 | 43,362 cal/s |
 | tac | 0.991 | 0.988 ± 0.002 | $0.61 M |
 
-## Why I changed the objectives
+Fitting the regressors on the full dataset including failures would be a mistake: failed
+cases have no responses, and imputing them would teach the surrogate physics that does
+not exist.
 
-I started with purity and TAC, which is the obvious pair. On the real sweep data TAC
-correlates 0.966 with the methanol/SA feed ratio and only 0.05 with reboiler duty. Raw
-materials are an order of magnitude bigger than every other cost term, so TAC is mostly
-a restatement of how much methanol was bought, and column geometry has almost no say in
-that. Gross profit correlates 0.9993 with conversion and 0.983 with purity. The two
-objectives I had chosen were very nearly the same objective.
+### 2.4 Choice of objectives
 
-SHAP pulls two genuinely separate mechanisms out of the data:
+The original objective pair was purity and total annualised cost, which is the
+conventional choice for a process design study. Measured on the sweep data it is the
+wrong one.
 
-* purity and conversion are driven by `reac_end` and `feed_sa_stage`, i.e. where the
-  reactive zone ends and where the acid enters;
+TAC correlates **0.966 with the methanol/SA feed ratio** and only **0.05 with reboiler
+duty**. Raw materials are an order of magnitude larger than every other cost term, so TAC
+is largely a restatement of how much methanol was purchased, which the column geometry
+cannot influence. Gross profit correlates 0.9993 with conversion and 0.983 with purity.
+Pairing TAC with purity therefore gives a front strung out along a single axis, because
+the two objectives were very nearly the same objective.
+
+SHAP attribution separates two genuinely distinct mechanisms:
+
+* purity and conversion are driven by `reac_end` and `feed_sa_stage`, that is, where the
+  reactive zone ends and where the acid enters the column;
 * reboiler duty is driven by `reflux_ratio` and `distillate_rate`, which barely touch
-  purity at all.
+  purity.
 
-So the objectives are now maximise ms_mass_purity and minimise rd_reb_duty. TAC and the
-rest are still predicted and carried on the front as reported columns.
+The objectives are therefore to **maximise `ms_mass_purity` and minimise `rd_reb_duty`**.
+TAC and the remaining responses are still predicted and carried on the front as reported
+columns, so the economics stay visible without steering the search.
 
-## Two guards that had to go in before the front meant anything
+### 2.5 Two guards on the surrogate
 
-Training-range clipping. Gradient-boosted trees are additive, so although no single tree
-can leave the training range, a sum of 500 of them can. The duty model predicted
--2,386 cal/s at one corner of the space against a training minimum of 101,746, and
-NSGA-II promptly parked its entire 120-point front on that one impossible design. A
-physical bound of (0, inf) will not catch a negative-free artefact sitting inside the
-feasible orthant. The observed data range does catch it.
+Both of these were added after the first front turned out to be an artefact, and both are
+necessary.
 
-Trust region. A second inequality constraint keeps candidates within 3x the median
-nearest-neighbour distance of the training data, measured in standardised feature space.
-Without it, the search is free to go and mine whichever corner the surrogate happens to
-be most wrong about.
+**Training-range clipping.** Gradient-boosted trees are additive. No single tree can
+leave the training range, but a sum of 500 of them can. The duty model predicted
+**-2,386 cal/s** at one corner of the design space against a training minimum of 101,746,
+and NSGA-II parked its entire 120-point front on that single impossible design. A
+physical bound of (0, inf) does not catch a negative-free artefact sitting inside the
+feasible orthant. The observed data range does. Predictions are now clipped to the
+intersection of the physical bounds with the per-target training range.
 
-## The front
+**Trust region.** A second inequality constraint keeps candidates within a multiple of
+the median nearest-neighbour distance of the training data, measured in standardised
+feature space. Without it the search is free to mine whichever corner the surrogate
+happens to be most wrong about, and it will.
 
-120 points, novelty 1.19 to 1.54 against a limit of 3.0:
+### 2.6 Optimizer configuration
+
+NSGA-II from `pymoo`, over the unit cube, with candidates decoded through the same
+`unit_to_raw` to `derive` to `apply_constraints` chain the DOE uses:
+
+```python
+NSGA2(pop_size=120, sampling=LHS(),
+      crossover=SBX(prob=0.9, eta=15), mutation=PM(eta=20),
+      eliminate_duplicates=True)
+minimize(problem, algorithm, ("n_gen", 200), seed=0)
+```
+
+Two inequality constraints, expressed as g(x) <= 0: `feasibility_threshold - p_feasible`
+and `novelty - max_novelty`.
+
+---
+
+## 3. Round 1 results
+
+### 3.1 The surrogate front
+
+120 points, novelty 1.19 to 1.54 against a limit of 3.0, mean 1.34:
 
 | | min | mean | max |
 |---|---|---|---|
 | ms_mass_purity | 0.937 | 0.977 | 0.999 |
 | rd_reb_duty (cal/s) | 101,746 | 121,745 | 137,490 |
 
-A monotone trade-off: 6 percentage points of purity cost 35% more reboiler duty.
+A clean monotone trade-off in which 6 percentage points of purity cost 35% more reboiler
+duty. Taken at face value this is a publishable result.
 
-Four of the ten variables sit on their lower bounds here, with reflux ratio at 0.5,
-distillate rate at about 60 kmol/h, pressure at 1.0 bar and holdup near 0.5 kmol. So the
-minimum duty being reported is set by where I drew the box rather than by the process.
-Widening those bounds needs a new sweep, because the trust region is correctly refusing
-to extrapolate past them.
+![round-1 surrogate front](../results/figures/pareto.png)
 
-## Rigorous validation, which the surrogate does not survive
+Four of the ten variables sit at their lower bounds: reflux ratio 0.5, distillate rate
+about 60 kmol/h, pressure 1.0 bar and holdup near 0.5 kmol. The reported minimum duty is
+therefore bounded by where the design space was drawn rather than by the process.
+Widening those bounds requires a new sweep, because the trust region correctly refuses to
+extrapolate past them.
 
-I took ten spread points off the front and re-ran them in Aspen. All ten converged with
-mass closure better than 0.0001%, so the simulations themselves are sound.
+### 3.2 Rigorous validation, which the front does not survive
+
+Ten spread points were selected off the front and re-simulated in Aspen. All ten
+converged, with mass closure better than 0.00011%, so the simulations themselves are
+sound and the comparison is fair.
 
 | target | surrogate | rigorous | rel. error |
 |---|---|---|---|
-| ms_mass_purity | 0.973 | 0.799 | 21.8% |
-| rd_reb_duty | 119,745 | 179,779 | 33.5% |
-| conversion | 0.939 | 0.869 | 8.3% |
-| tac | $519.2 M | $519.3 M | 0.03% |
+| ms_mass_purity | 0.9727 | 0.7994 | **21.75%** |
+| rd_reb_duty | 119,728 | 179,783 | **33.47%** |
+| conversion | 0.9391 | 0.8687 | 8.31% |
+| ms_purity | 0.5973 | 0.5920 | 7.10% |
+| tac | $519.19 M | $519.28 M | 0.03% |
 
-This is the result that matters and it is a negative one. Rigorous purity for all ten
-points lands between 0.755 and 0.829. The surrogate's claimed spread of 0.937 to 0.999
-simply does not exist, and rigorous purity does not even increase along the predicted
-front. Duty is underestimated by 50 to 70% throughout.
+Relative error is the mean of per-row relative errors, as computed in
+`scripts/05_validate.py`.
 
-So a surrogate with 0.85 hold-out R² is accurate on average over the DOE and inaccurate
-exactly where the optimiser decided to stand, which is a sparse corner of it. For this
-purpose a random-split R² is measuring the wrong thing. The honest accuracy metric for
-an optimisation surrogate is the rigorous error at the optimum, and that is 22% and 34%.
+This is a negative result and it is the most informative finding in the study. Three
+things are worth drawing out.
 
-The front as drawn should not be presented as a set of recommended designs.
+**The predicted spread does not exist.** Rigorous purity for all ten points lies between
+0.7549 and 0.8294. The surrogate claimed 0.937 to 0.999. Worse than the offset, rigorous
+purity does not increase along the predicted front, so the ordering the optimizer
+produced carries no information either.
+
+**Duty is underestimated throughout**, by 50 to 70% at every point, which means the
+energy axis of the trade-off is as unreliable as the purity axis.
+
+**Accuracy is response-dependent in the same design region.** TAC was predicted to 0.03%
+while purity was 22% out. A single aggregate accuracy figure for a surrogate is therefore
+not meaningful. Note also the `ms_purity` row: the surrogate and rigorous *means* agree to
+within 1% (0.5973 against 0.5920), yet the mean per-row error is 7.10%, because the
+individual errors cancel. Reporting aggregate means instead of per-case errors would have
+hidden this.
+
+### 3.3 Interpretation
+
+A surrogate with 0.85 hold-out R², confirmed by 5-fold cross-validation, is accurate on
+average over the DOE and inaccurate exactly where the optimizer chose to stand. That is
+not a contradiction, it is a selection effect: the optimizer deliberately seeks the
+extremes of the predicted response surface, and the extremes are where the training data
+is thinnest and the model is least constrained.
+
+The practical consequence is that **a random-split R² measures the wrong thing for an
+optimization surrogate.** The honest accuracy metric is the rigorous error at the proposed
+optimum, which must be measured rather than assumed, and here it is 22% and 33%.
+
+The round-1 front should not be presented as a set of recommended designs.
 
 ---
 
-# Round 2: infill, and what it settled
+## 4. Round 2: infill resampling
 
-## Infill design
+### 4.1 Design of the infill
 
-I drew 300 new cases around the round-1 front. The recipe is to pick a Pareto design at
-random, jitter it with a Gaussian of 6% of each variable's range in unit-cube space,
-clip back into the box, then decode through the same `derive` and constraint machinery
-the global DOE uses. The code is `scripts/18_infill_doe.py`. 294 of the 300 converged
-(98.0%).
+My diagnosis after round 1 was that the problem was data sparsity rather than model
+capacity. A space-filling LHS spends its budget evenly across a ten-dimensional box, so
+the thin slice the optimizer actually selects (low reflux, low distillate, 38 to 39
+stages, reactive zone ending near stage 29 to 31) contains very few of the 2,000 cases.
 
-The real responses in that local region contradicted round 1 straight away:
+`scripts/18_infill_doe.py` therefore resamples locally. A Pareto design is drawn at
+random, jittered by a Gaussian of 6% of each variable's range in unit-cube space, clipped
+back into the box, and decoded through the same `derive` and constraint machinery the
+global DOE uses. 300 cases were generated and 294 converged (98.0%). The global data is
+retained in the training set.
 
-| | purity min / med / max | duty min (cal/s) |
+### 4.2 The infill data immediately contradicts round 1
+
+| | purity min / median / max | duty min (cal/s) |
 |---|---|---|
 | global sweep | 0.000 / 0.825 / 0.999 | 101,746 |
 | infill region | 0.696 / 0.889 / 0.956 | 165,021 |
 
-Nothing in that corner reaches 0.99 purity and nothing there runs below 165,021 cal/s.
-The round-1 front's claim of 0.999 purity at 101,746 cal/s was fiction.
+Nothing in that corner of the design space reaches 0.99 purity, and nothing there runs
+below 165,021 cal/s. The round-1 front's claim of 0.999 purity at 101,746 cal/s was
+fiction, and 294 rigorous simulations in the region it pointed at establish that
+independently of any model.
 
-## The trust region needed k neighbours, not one
+### 4.3 The trust region needed k neighbours, not one
 
-Retrained on 2,300 cases, NSGA-II produced a front sitting 1.8 to 2.7 units away from
-the nearest infill point while still scoring 0.83 to 1.36 on novelty overall. A handful
-of isolated sweep cases were close enough to satisfy a nearest-neighbour constraint.
-Novelty is now the mean distance to the five nearest training points, which asks for a
-populated neighbourhood instead of a lucky one.
+Retrained on all 2,300 cases, NSGA-II produced a front sitting 1.8 to 2.7 units away from
+the nearest *infill* point while still scoring 0.83 to 1.36 on novelty overall. A handful
+of isolated sweep cases were close enough to satisfy a nearest-neighbour test, so the
+constraint was being satisfied by luck rather than by data density.
 
-With k=5 and the limit tightened to 1.5, the front collapsed onto a single design
-predicting purity 0.9986 and duty 101,746. Both of those are exactly the clipping
-bounds. Clipping stops the model producing nonsense, but it also creates a plateau, and
-an optimiser will find a plateau every time.
+Novelty is therefore now the mean distance to the **five** nearest training points, which
+asks for a populated neighbourhood instead of a single convenient one.
 
-That design's eight nearest real neighbours have duties between 169,793 and 754,594. The
-lowest of them is 1.7 times the claim.
+### 4.4 Clipping creates a plateau
 
-## Round-2 validation
+With k = 5 and the novelty limit tightened to 1.5, the front collapsed. All 120
+individuals converged to the same point in objective space, predicting purity 0.9986 and
+duty 101,746 cal/s. Both values are exactly the clipping bounds introduced in section
+2.5.
 
-Six points, run in Aspen, all converged:
+Clipping prevents nonsense, but it replaces an unbounded artefact with a flat plateau at
+the bound, and an optimizer will find a plateau every time. This is a real limitation of
+range clipping as a guard, not an implementation error.
 
-| target | surrogate | rigorous | rel. error | round 1 |
+The design selected has 20 stages, reactive zone 6 to 19, SA feed at stage 17, reflux
+0.50, distillate 61.2 kmol/h, pressure 1.07 bar and holdup 4.85 kmol. Its eight nearest
+real neighbours in the training set have duties between 169,793 and 754,594 cal/s. The
+lowest of them is 1.7 times the claimed value.
+
+### 4.5 Round-2 validation
+
+Six points re-simulated in Aspen, all converged, mass closure better than 0.00008%:
+
+| target | surrogate | rigorous | round 2 | round 1 |
 |---|---|---|---|---|
-| ms_mass_purity | 0.9986 | 0.9235 | 8.1% | 21.8% |
-| rd_reb_duty | 101,746 | 216,100 | 52.9% | 33.5% |
-| conversion | 1.000 | 0.9296 | 7.6% | 8.3% |
+| ms_mass_purity | 0.9986 | 0.9235 | **8.14%** | 21.75% |
+| rd_reb_duty | 101,746 | 216,122 | **52.91%** | 33.47% |
+| conversion | 1.0000 | 0.9296 | 7.58% | 8.31% |
+| ms_purity | 0.8893 | 0.8740 | 1.75% | 7.10% |
+| tac | $512.13 M | $511.78 M | 0.07% | 0.03% |
 
-Purity error more than halved, and the design really is better: 0.9235 rigorous against
-0.799 in round 1. Duty error got worse, because the duty prediction had pinned itself to
-the clipping floor.
+Two things happened at once, and they point in opposite directions.
 
-## The conclusion, which is about dimensionality rather than tuning
+**The purity error more than halved and the design is genuinely better.** 0.9235 rigorous
+against 0.799 in round 1 is a large real improvement, and rigorous purity across the six
+points spans only 0.9220 to 0.9244, so the result is reproducible.
 
-With 2,300 points in a 10-dimensional box, the median distance to a point's five nearest
-neighbours is 1.5 standard deviations. There is no dense neighbourhood anywhere in this
-design space, which means no density-based trust region can separate interpolating from
-guessing. Closing the gap by sampling alone would need orders of magnitude more cases
-than 2,300.
+**The duty error worsened**, from 33% to 53%, precisely because the duty prediction had
+pinned itself to the clipping floor at 101,746 while the real duty in that region is
+above 165,000. Tightening the trust region fixed the purity extrapolation and left the
+duty artefact untouched.
 
-So the surrogate is a screening tool and not an oracle. That is what it is in practice
-anyway, and the round-2 result shows screening working properly: the design it proposed
-is Pareto-optimal once you simulate it rigorously.
+### 4.6 Why the gap does not close
 
-## The deliverable front
+With 2,300 points in a ten-dimensional box, the median distance to a point's five nearest
+neighbours is **1.5 standard deviations**, recorded in `models/metrics.json` as
+`median_knn_distance`.
 
-`scripts/19_rigorous_front.py` takes the non-dominated set over every converged Aspen
-case (the sweep, the infill and both validation batches, 2,300 runs in total), filtered
-to purity >= 0.80. That gives 31 points with zero model error by construction.
+That number settles the question. There is no dense neighbourhood anywhere in this design
+space, so a density-based trust region cannot separate interpolating from guessing,
+because by this measure every candidate is an extrapolation. The limitation is a
+consequence of dimensionality, not of model capacity, hyperparameters or the choice of
+learner. Closing it by sampling alone would require orders of magnitude more than 2,300
+rigorous cases, which at 4 s per case is not a small ask but is not the binding
+constraint either: the Aspen licence and the sequential nature of the runs are.
+
+I should record that I got this wrong before running the infill. I expected it to close
+most of the gap, on the reasoning that the error was sparsity rather than capacity. The
+sparsity diagnosis was right. The inference that more local data would therefore fix it
+was not, because the sparsity is a property of the dimension and not of where the samples
+happened to be placed.
+
+---
+
+## 5. The deliverable front
+
+Given sections 3 and 4, presenting any surrogate front as a set of recommended designs
+would be indefensible. `scripts/19_rigorous_front.py` instead takes the non-dominated set
+over every converged Aspen case from the sweep, the infill and both validation batches,
+2,300 runs in total, filtered to purity >= 0.80. The result is **31 points with zero
+model error by construction**.
+
+![rigorous Pareto front](../results/figures/pareto_rigorous.png)
 
 | | |
 |---|---|
-| purity range | 0.816 -> 0.999 |
-| duty range | 165,021 -> 3,489,606 cal/s |
-| from infill | 21 points |
+| purity range | 0.816 to 0.999 |
+| duty range | 165,021 to 3,489,606 cal/s |
+| from the infill round | 21 points |
 | from the global sweep | 8 points |
 | from surrogate-screened validation | 2 points |
 
-The infill supplies two thirds of the front, and all of the part between 0.82 and 0.956
-purity. The global LHS had never looked there. The trade-off is steep at the top: 0.956
-purity costs 264,796 cal/s and 0.999 costs 3,489,606, which is a 13x energy penalty for
-the last 4 percentage points.
+Three readings follow.
 
-A sensible operating choice is the knee near 0.92 purity at around 211,000 cal/s. Two of
-the three designs sitting there came from surrogate screening.
+**The infill supplies two thirds of the front**, and all of the segment between 0.82 and
+0.956 purity. The global LHS had never sampled there. This is a methodological result in
+its own right: space-filling designs are poorly suited to locating optima in ten
+dimensions, and a two-stage global-then-local strategy found designs the global stage
+could not.
 
-This is the front to present. The surrogate fronts should be presented for what they
-are: the search that turned up the candidates, and a worked example of why an
-unvalidated surrogate optimum is not a result.
+**The trade-off is steep at the top.** 0.956 purity costs 264,796 cal/s and 0.999 purity
+costs 3,489,606, a **13-fold energy penalty for the last four percentage points**. Any
+purity specification above roughly 0.96 should be challenged, and a finishing step
+outside the column is almost certainly cheaper than buying the last points thermally.
+
+**There is a knee near 0.92 purity at about 211,000 cal/s**, and two of the three designs
+sitting there came from surrogate screening. That is the surrogate performing the role it
+is actually suited to.
+
+---
+
+## 6. Conclusions
+
+1. **The feasibility label has to encode usefulness, not solver success.** Labelling on
+   convergence alone would have given a 98%-accurate classifier that had learned nothing.
+   The bimodal purity histogram supplies an empirical cut that the process itself defines.
+
+2. **The objective pair must be chosen from the data.** Purity and TAC, the obvious
+   choice, turned out to be very nearly a single objective, because raw materials dominate
+   the cost by an order of magnitude and TAC therefore tracks the feed ratio. Purity and
+   reboiler duty are separable mechanisms, which SHAP confirms, and only that pair produces
+   a front worth drawing.
+
+3. **Unguarded tree-ensemble surrogates will be mined by an optimizer.** An additive
+   ensemble predicted a negative reboiler duty inside the physically feasible orthant, and
+   NSGA-II put its entire front on it. Training-range clipping and a trust region are both
+   necessary, and clipping alone creates a plateau the optimizer will then find.
+
+4. **Trust-region density must be measured over several neighbours.** With k = 1 the
+   constraint was satisfied by isolated stray points. k = 5 asks for a populated
+   neighbourhood.
+
+5. **Conventional accuracy metrics mislead for optimization.** R² of 0.85 to 0.99,
+   confirmed by cross-validation, coexisted with 22% and 33% error at the proposed optimum.
+   The honest metric is the rigorous error at the optimum.
+
+6. **The residual limitation is dimensional.** At 1.5 standard deviations median
+   5-nearest-neighbour distance, every point in this space is an extrapolation by a
+   density measure, and local infill cannot change that.
+
+7. **The surrogate works as a screening tool.** It halved its own purity error when given
+   better data, it directed 300 rigorous simulations into a region that supplied two thirds
+   of the final front, and two of the three knee designs came from it.
+
+The overall methodological conclusion is that a surrogate-based optimization study is
+only as credible as its rigorous validation step. Had this work stopped at the round-1
+front, it would have reported designs achieving 0.999 purity at 101,746 cal/s. Those
+designs do not exist, and nothing in the surrogate's own diagnostics would have revealed
+it.
+
+---
+
+## 7. Reproduction
+
+```bash
+python scripts/03_train_models.py --runs data/raw/runs_aspen.csv --out models/
+python scripts/04_optimize.py --out results/pareto.csv
+python scripts/05_validate.py --backend aspen --pareto results/pareto.csv --n 10
+
+python scripts/18_infill_doe.py --n 300
+python scripts/02_run_cases.py --backend aspen --flowsheet config/flowsheet_closed.yaml \
+    --samples data/doe/infill.csv --out data/raw/runs_infill.csv --checkpoint-every 10
+python scripts/03_train_models.py --runs data/raw/runs_aspen.csv data/raw/runs_infill.csv --out models/
+python scripts/04_optimize.py --max-novelty 1.5 --out results/pareto_round2.csv
+python scripts/05_validate.py --backend aspen --pareto results/pareto_round2.csv --n 6 \
+    --out results/validation_round2.csv
+
+python scripts/19_rigorous_front.py
+```
+
+Result files referenced in this document: `results/pareto.csv`,
+`results/validation.csv`, `results/pareto_round2.csv`,
+`results/validation_round2.csv`, `results/pareto_rigorous.csv`, and
+`models/metrics.json`.
