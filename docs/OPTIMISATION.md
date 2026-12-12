@@ -19,6 +19,13 @@ Classifier performance: ROC-AUC 0.970, accuracy 0.968.
 
 ## Regressors
 
+One gradient-boosted tree ensemble per target, fitted on the converged subset only.
+`_make_regressor()` prefers `xgboost.XGBRegressor` and falls back to scikit-learn's
+`GradientBoostingRegressor(n_estimators=500, max_depth=4, learning_rate=0.05)` when
+xgboost is not importable. xgboost is not installed in the environment that produced
+these numbers, so every regressor below is the scikit-learn fallback. I confirmed that
+by loading the saved models back out of `models/`.
+
 | target | R² hold-out | R² 5-fold CV | MAE |
 |---|---|---|---|
 | ms_mass_purity | 0.851 | 0.848 ± 0.016 | 0.062 |
@@ -49,7 +56,7 @@ rest are still predicted and carried on the front as reported columns.
 ## Two guards that had to go in before the front meant anything
 
 Training-range clipping. Gradient-boosted trees are additive, so although no single tree
-can leave the training range, a sum of 600 of them can. The duty model predicted
+can leave the training range, a sum of 500 of them can. The duty model predicted
 -2,386 cal/s at one corner of the space against a training minimum of 101,746, and
 NSGA-II promptly parked its entire 120-point front on that one impossible design. A
 physical bound of (0, inf) will not catch a negative-free artefact sitting inside the

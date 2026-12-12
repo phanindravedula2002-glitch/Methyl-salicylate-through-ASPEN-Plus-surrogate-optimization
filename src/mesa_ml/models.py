@@ -125,7 +125,7 @@ class SurrogateBundle:
             values = model.predict(X[self.features])
             low, high = PHYSICAL_BOUNDS.get(name, (-np.inf, np.inf))
             # Gradient-boosted trees are additive, so although no single tree
-            # can leave the training range the SUM of 600 of them can. The RD
+            # can leave the training range the SUM of 500 of them can. The RD
             # reboiler duty model duly predicted -2,386 cal/s at one corner of
             # the design space, against a training minimum of 101,746, and
             # NSGA-II parked its entire front on that one impossible point.
