@@ -1,8 +1,8 @@
 """Walk the Aspen variable tree to find the real path for a variable.
 
-Use this when 00_probe_variables.py reports something MISSING. Indexed collections
-(reactive-stage ranges, per-stage holdup, sizing results) are the usual offenders:
-the node name is right but the index structure underneath it differs by build.
+Use this when 00_probe_variables.py reports something missing. Indexed collections
+are the usual offenders: reactive-stage ranges, per-stage holdup, sizing results.
+The node name is right, but the index structure underneath it differs by build.
 
     python scripts/00b_explore_tree.py --node "\\Data\\Blocks\\COL-RD\\Input" --match RXN
     python scripts/00b_explore_tree.py --node "\\Data\\Blocks\\COL-RD\\Output" --match DIAM --depth 3

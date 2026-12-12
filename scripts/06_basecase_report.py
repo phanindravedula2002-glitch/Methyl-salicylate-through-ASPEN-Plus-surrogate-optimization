@@ -1,8 +1,8 @@
 """Run the stored base case and report what the flowsheet actually does.
 
 Ground truth before any optimisation: real flows, purities, duties and stage
-temperatures, plus the physical-feasibility checks that a converged Aspen run will
-not raise on its own -- a solid fed as a liquid converges perfectly happily.
+temperatures, plus the physical-feasibility checks a converged Aspen run will not
+raise on its own. A solid fed as a liquid converges perfectly happily.
 """
 
 import argparse
@@ -175,12 +175,12 @@ def main() -> int:
         for b in BLOCKS:
             stat = g(rf"\Data\Blocks\{b}\Output\BLKSTAT")
             if stat is not None and int(stat) != 0:
-                issues.append(f"{b} BLKSTAT = {int(stat)} (nonzero -- inspect)")
+                issues.append(f"{b} BLKSTAT = {int(stat)} (nonzero, inspect)")
 
         # Overall mass balance around the flowsheet
         # Take the boundary from the flowsheet config, which run_case also uses.
         # Hardcoding it here had COL2T in the product list, but COL2T is the
-        # COL2 overhead feeding SEP alongside TOPP -- an internal stream. It
+        # COL2 overhead feeding SEP alongside TOPP, so an internal stream. It
         # double-counted SEPB and reported a 6.93% imbalance on a flowsheet
         # that in fact closes to 2e-6.
         mb = backend.cfg.get("mass_balance") or {}

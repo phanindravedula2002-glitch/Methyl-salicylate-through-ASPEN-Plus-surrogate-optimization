@@ -1,18 +1,17 @@
 """Generate an infill design concentrated around the Pareto region.
 
-Round 1 produced a front that NSGA-II believed and Aspen did not: rigorous
-purity was 22% off and reboiler duty 34% off at the ten validated points, even
-though the surrogate scored 0.85 and 0.98 hold-out R^2 over the DOE as a whole.
-That gap is sparsity, not model capacity. A space-filling LHS spends its budget
-evenly over a ten-dimensional box, so the thin slice the optimiser actually
-cares about -- low reflux, low distillate, 38-39 stages, reactive zone ending
-around stage 29-31 -- holds very few of the 2,000 cases.
+Round 1 produced a front that NSGA-II believed and Aspen did not. Rigorous purity
+was 22% off and reboiler duty 34% off at the ten validated points, even though the
+surrogate scored 0.85 and 0.98 hold-out R^2 over the DOE as a whole. My reading is
+that the gap is sparsity rather than model capacity. A space-filling LHS spends
+its budget evenly over a ten-dimensional box, so the thin slice the optimiser
+actually cares about (low reflux, low distillate, 38-39 stages, reactive zone
+ending around stage 29-31) holds very few of the 2,000 cases.
 
-So: resample locally. Pick a Pareto design at random, jitter it by a Gaussian
-in unit-cube space, clip back into the box, decode through the same derive and
-constraint machinery the global DOE uses. The result densifies the corner the
-optimiser chose without abandoning the global data, which stays in the
-training set.
+So resample locally. Pick a Pareto design at random, jitter it with a Gaussian in
+unit-cube space, clip back into the box, then decode through the same derive and
+constraint machinery the global DOE uses. That densifies the corner the optimiser
+chose without throwing away the global data, which stays in the training set.
 """
 
 import argparse

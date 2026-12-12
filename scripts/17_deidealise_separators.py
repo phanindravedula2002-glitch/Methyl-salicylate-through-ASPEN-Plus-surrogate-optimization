@@ -1,20 +1,20 @@
 """Make the water-removal separators achievable, and measure what it costs.
 
-SEP and SEP2 are Aspen `Sep` blocks: you type in a split fraction and they
-deliver it, with no stages, no energy and no capital. As shipped SEP sends
-**100%** of the water one way and 100% of everything else the other -- a
-perfect dehydration for free.
+SEP and SEP2 are Aspen `Sep` blocks. You type in a split fraction and they
+deliver it, with no stages, no energy and no capital. As shipped, SEP sends 100%
+of the water one way and 100% of everything else the other, which is a perfect
+dehydration for free.
 
-Removing water is what drives this equilibrium past its natural stopping
-point, so the closed loop's entire advantage rests on those two blocks. About
-10% of swept cases sit pinned at complete conversion because of them.
+Removing water is what drives this equilibrium past its natural stopping point,
+so the closed loop's whole advantage rests on those two blocks. About 10% of
+swept cases sit pinned at complete conversion because of them.
 
-The proper fix is real distillation columns, which the COM variable tree will
-not create (scripts/14_test_block_creation.py). The next best thing is to stop
-the splitters being perfect: dial the recoveries back to what a 20-stage
-methanol/water column would actually achieve, and let economics.py charge for
-the duty and capital separately. Methanol/water is an easy split -- fully
-miscible, no azeotrope, 65 C against 100 C -- so these are not harsh numbers.
+The proper fix is real distillation columns, and the COM variable tree will not
+create them (see scripts/14_test_block_creation.py). The next best thing is to
+stop the splitters being perfect: dial the recoveries back to what a 20-stage
+methanol/water column would actually achieve, and let economics.py charge for the
+duty and capital separately. Methanol/water is an easy split, fully miscible, no
+azeotrope, 65 C against 100 C, so these are not harsh numbers.
 
     python scripts/17_deidealise_separators.py --flowsheet config/flowsheet_closed.yaml
 """

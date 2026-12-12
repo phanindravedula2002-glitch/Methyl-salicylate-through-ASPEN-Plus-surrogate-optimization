@@ -1,24 +1,26 @@
-"""Pareto front computed from rigorous Aspen results only -- no surrogate.
+"""Pareto front computed from rigorous Aspen results only, with no surrogate
+involved.
 
-Two rounds of surrogate optimisation and validation established that the
-surrogate is a good screening tool and a bad oracle: round 1 was 22% off on
-purity and 33% off on duty at its own optimum, round 2 improved purity error to
-8% but got worse on duty, 53%, because the duty prediction had pinned itself to
-the clipping floor.
+Two rounds of surrogate optimisation and validation established that the surrogate
+is a good screening tool and a bad oracle. Round 1 was 22% off on purity and 33%
+off on duty at its own optimum. Round 2 improved the purity error to 8% but got
+worse on duty, 53%, because the duty prediction had pinned itself to the clipping
+floor.
 
-The reason is dimensional, not fixable by tuning. With 2,300 points in a
+The reason is dimensional and tuning will not fix it. With 2,300 points in a
 10-dimensional box, the median distance to a point's five nearest neighbours is
-1.5 standard deviations: there is no dense neighbourhood anywhere, so a
-density-based trust region cannot separate "interpolating" from "guessing".
+1.5 standard deviations. There is no dense neighbourhood anywhere, so a
+density-based trust region cannot separate interpolating from guessing.
 
 What is trustworthy is the simulator. Every case in `data/raw/*.csv` is a
 converged Aspen solution with a verified mass balance, so the non-dominated set
-among them is a Pareto front with zero model error by construction. It is
-coarser than the surrogate's -- it can only contain designs that were actually
-run -- but every point on it is real.
+among them is a Pareto front with zero model error by construction. It is coarser
+than the surrogate's, since it can only contain designs that were actually run,
+but every point on it is real.
 
-The surrogate's job is then the right one: propose candidates worth simulating.
-That is what produced the best point on this front.
+That leaves the surrogate doing the job it is suited to, which is proposing
+candidates worth simulating. That is what produced the best point on this
+front.
 """
 
 import argparse

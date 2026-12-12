@@ -25,7 +25,7 @@ class Economics:
         self.ht = self.cfg["heat_transfer"]
         self.cepci = self.cap["cepci_current"] / self.cap["cepci_base"]
         # Every duty Aspen reports passes through this before it is treated as
-        # kW. See the note on duty_to_kw in config/economics.yaml -- the model's
+        # kW. See the note on duty_to_kw in config/economics.yaml. The model's
         # unit set is METCBAR and the raw numbers are too large by a wide margin
         # to be kilowatts, so this is the one place to correct it.
         self.duty_to_kw = float(self.cfg.get("duty_to_kw", 1.0))
@@ -121,7 +121,7 @@ class Economics:
             return 0.0, 0.0
         # Size on the water the separators actually handle, not the water in
         # the product. `water_out_flow` reads WATER on COL4T, the product
-        # stream, which a well-run case drives to ~0 -- the best sweep case
+        # stream, which a well-run case drives to about 0. The best sweep case
         # reports 2.1e-09 kmol/h. Sizing on that made the separators free again
         # in exactly the cases where they work hardest.
         #
@@ -165,7 +165,7 @@ class Economics:
         """Column diameter from vapour load, m.
 
         Aspen only writes DIAM* once tray sizing is configured, and it is not
-        configured in these models -- every diameter node reads 0. Rather than
+        configured in these models, so every diameter node reads 0. Rather than
         silently costing every design as the same fixed-diameter column, which
         would make capital cost independent of throughput, estimate it.
 
@@ -248,7 +248,7 @@ class Economics:
         though they were saleable, and would have rewarded the optimiser for
         pushing more of anything out of the top of COL4. The MS flow is
         `ms_mole_flow` (MOLEFLOW on MS). At the base case that is the difference
-        between 112.9 and 87.3 kmol/h -- a 29% overstatement of revenue.
+        between 112.9 and 87.3 kmol/h, a 29% overstatement of revenue.
         """
         ms_kmol = row.get("ms_mole_flow")
         if ms_kmol is None or (isinstance(ms_kmol, float) and np.isnan(ms_kmol)):

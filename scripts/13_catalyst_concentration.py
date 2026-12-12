@@ -2,9 +2,9 @@
 
 Making catalyst loading a real design variable means putting SULFU-01 into the
 rate expression. The rate basis is MOLARITY, so adding it at order 1 multiplies
-every rate by C_cat in kmol/m3 -- which means the pre-exponential has to be
-divided by whatever C_cat is at the base case, or the kinetics change by orders
-of magnitude for no physical reason. This script measures that number.
+every rate by C_cat in kmol/m3. That means the pre-exponential has to be divided
+by whatever C_cat is at the base case, otherwise the kinetics shift by orders of
+magnitude for no physical reason. This script measures that number.
 """
 
 import argparse
@@ -88,7 +88,7 @@ def main():
             xs = [v[1] for v in vals]
             if xs:
                 print(f"\nmean x_cat over reactive zone = {sum(xs)/len(xs):.6g}")
-                print("molar density node not found -- see the node list above")
+                print("molar density node not found, see the node list above")
     finally:
         be.close()
 

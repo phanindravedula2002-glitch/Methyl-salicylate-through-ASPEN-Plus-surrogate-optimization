@@ -4,8 +4,8 @@ The model ships with
     \\Data\\Properties\\Parameters\\Binary Interaction\\UNIQ-1\\Input\\ESTIMATE\\UNIQ = NO
 so Aspen uses only the pairs it found in the APV150 databanks and silently treats
 every other pair as having zero interaction parameters. Every pair involving the
-product, methyl salicylate, falls in that second group -- which means the reported
-product purity is computed with essentially ideal-solution thermodynamics for the
+product, methyl salicylate, falls in that second group. So the reported product
+purity is being computed with essentially ideal-solution thermodynamics for the
 separations that produce it.
 
 This script runs the flowsheet before and after flipping that switch and prints the
@@ -107,7 +107,7 @@ def main() -> int:
 
         switch = app.Tree.FindNode(ESTIMATE_SWITCH)
         if switch is None:
-            print("ESTIMATE switch not found -- cannot continue")
+            print("ESTIMATE switch not found, cannot continue")
             return 2
         print(f"flipping ESTIMATE\\UNIQ: {switch.Value!r} -> 'YES'")
         switch.Value = "YES"
@@ -149,7 +149,7 @@ def main() -> int:
                   f"{100 * ma:.2f}%.")
             if abs(ma - mb) < 0.005:
                 print("The two agree closely, so the missing parameters were not "
-                      "distorting the\nheadline result -- worth stating explicitly in "
+                      "distorting the\nheadline result. Worth stating explicitly in "
                       "the report rather than leaving\nthe gap unexplained.")
             else:
                 print("The difference is material. The estimated-parameter figure is "

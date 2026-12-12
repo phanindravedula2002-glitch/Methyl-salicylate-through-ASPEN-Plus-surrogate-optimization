@@ -1,9 +1,9 @@
 """Does running the product column under vacuum keep salicylic acid intact?
 
-COL4 bottoms sits at 254.8 C and that stream is ~99% SA on its way back round
-the recycle. Salicylic acid decarboxylates to phenol + CO2 above roughly 200 C,
-and that reaction is not in the model, so the flowsheet quietly recycles acid
-through a temperature that would destroy it. Methyl salicylate boils at 222 C
+COL4 bottoms sits at 254.8 C and that stream is about 99% SA on its way back
+round the recycle. Salicylic acid decarboxylates to phenol and CO2 above roughly
+200 C, and that reaction is not in the model, so the flowsheet quietly recycles
+acid through a temperature that would destroy it. Methyl salicylate boils at 222 C
 at 1 atm, which is why a real plant distils it under vacuum. This sweeps COL4's
 pressure to find where the bottoms drops below the decarboxylation threshold.
 """

@@ -5,7 +5,7 @@ adding blocks and rewiring streams. The variable tree is built for editing
 values of things that already exist; whether it can create a block is the
 question that decides if this fix is scriptable or has to be done in the GUI.
 
-Nothing here is saved -- the session is closed without writing.
+Nothing here is saved. The session is closed without writing.
 """
 
 import argparse

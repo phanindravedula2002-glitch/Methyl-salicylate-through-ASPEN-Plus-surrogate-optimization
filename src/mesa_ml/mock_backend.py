@@ -1,16 +1,17 @@
-"""A physics-flavoured stand-in for Aspen Plus.
+"""A rough physics-flavoured stand-in for Aspen Plus.
 
-WHAT THIS IS: a reduced model that reproduces the qualitative trends of the real
-flowsheet -- equilibrium-limited conversion rising with Damkoehler number, purity
-rising with reflux and stripping stages then saturating, duty rising linearly with
-reflux, and convergence failures clustering in the corners of the design space.
+This is a reduced model. It reproduces the qualitative trends of the real
+flowsheet: equilibrium-limited conversion rising with Damkoehler number, purity
+rising with reflux and stripping stages and then saturating, duty rising linearly
+with reflux, and convergence failures clustering in the corners of the design
+space.
 
-WHAT THIS IS NOT: a validated process model. It exists so the DOE, training,
-optimisation and plotting code can be written, tested and debugged before any
-Aspen licence time is spent. No number produced here belongs in a report.
+It is not a validated process model. It exists so the DOE, training, optimisation
+and plotting code can be written and debugged before any Aspen licence time gets
+spent. No number produced here belongs in a report.
 
-The kinetic constants are the real ones from the Aspen ``R-1`` reaction set, so the
-conversion trends are at least anchored to the right chemistry.
+The kinetic constants are the real ones from the Aspen ``R-1`` reaction set, so at
+least the conversion trends are anchored to the right chemistry.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ DH_VAP_MS = 52.0            # kJ/mol
 # holdup is molar and flows are per hour. Rather than pretend to a rigorous volume
 # and catalyst-loading model, this single constant is calibrated so the base case
 # (holdup 2 kmol, 36 reactive stages, 100 kmol/h SA) sits at Da ~ 3, i.e. close to
-# but not exactly at the equilibrium ceiling -- which is where the real column sits.
+# but not exactly at the equilibrium ceiling, which is where the real column sits.
 # It is a fitting constant in a stand-in model, nothing more.
 CATALYST_FACTOR = 0.047
 SECONDS_PER_HOUR = 3600.0
@@ -113,7 +114,7 @@ class MockBackend:
 
         # Reactive distillation pulls water overhead, pushing past the batch
         # equilibrium ceiling. Reflux strengthens that effect, with diminishing
-        # returns -- this is the central RD advantage the model must show.
+        # returns. This is the central RD advantage the model has to show.
         rd_boost = 1.0 + 0.22 * (1.0 - np.exp(-rr / 2.4))
         conversion = min(0.995, x_eq * rd_boost * (1.0 - np.exp(-damkoehler)))
 
@@ -202,7 +203,7 @@ class MockBackend:
             return "RADFRAC did not converge: negligible reaction, trivial solution"
         if kw["n_stages"] > 44 and kw["rr"] > 6.5:
             return "RADFRAC did not converge: maximum iterations exceeded"
-        # Stochastic tail -- real sweeps always have unexplained failures.
+        # Stochastic tail, because real sweeps always have unexplained failures.
         if self.random_failure_rate and self.rng.random() < self.random_failure_rate:
             return "RADFRAC did not converge: maximum iterations exceeded"
         return ""

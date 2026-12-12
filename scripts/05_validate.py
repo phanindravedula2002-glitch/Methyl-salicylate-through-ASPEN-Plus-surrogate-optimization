@@ -1,7 +1,7 @@
 """Replay selected Pareto points in the rigorous simulator and report the error.
 
 This is the step that makes the project an engineering result rather than a
-regression exercise. A surrogate optimum nobody re-simulated is a guess.
+regression exercise. A surrogate optimum that nobody re-simulated is a guess.
 """
 
 import argparse
@@ -31,7 +31,7 @@ def main() -> int:
 
     if args.backend == "mock":
         backend = MockBackend(seed=99)
-        print("MOCK BACKEND -- validation is only meaningful against real Aspen.")
+        print("MOCK BACKEND: validation is only meaningful against real Aspen.")
     else:
         from mesa_ml.aspen import AspenBackend
 
@@ -82,7 +82,7 @@ def main() -> int:
                       f"{err.mean():>12.4g}{rel:>10.2f}")
     else:
         print("No Pareto point converged rigorously. The surrogate is extrapolating "
-              "outside the region the DOE actually covered -- widen the DOE and retrain.")
+              "outside the region the DOE actually covered. Widen the DOE and retrain.")
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

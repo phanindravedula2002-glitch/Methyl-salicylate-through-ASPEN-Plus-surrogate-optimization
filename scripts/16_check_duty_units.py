@@ -1,14 +1,14 @@
 """What unit are the duties actually in?
 
-economics.py has been treating every reported duty as kilowatts. The numbers
-do not support that: the RD condenser reads ~724,000 while the vapour load it
+economics.py has been treating every reported duty as kilowatts, and the numbers
+do not support that. The RD condenser reads about 724,000 while the vapour load it
 condenses carries roughly 2,800 kW of latent heat, and costing it as kW gives a
 utility bill near $1 billion a year on a plant with $0.6 billion of revenue.
 
 Utility cost scales linearly with this factor, so no absolute cost figure means
-anything until it is settled. This asks Aspen directly rather than inferring it,
-by reading the unit string attached to the node and by re-reading the same duty
-after switching the global unit set to SI, where it must be watts.
+anything until it is settled. Rather than infer it, this asks Aspen directly: read
+the unit string attached to the node, and re-read the same duty after switching
+the global unit set to SI, where it has to be watts.
 """
 
 import argparse

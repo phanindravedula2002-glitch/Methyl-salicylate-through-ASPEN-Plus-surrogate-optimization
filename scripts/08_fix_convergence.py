@@ -7,9 +7,9 @@ On a re-run (not on the stored results), `COL2` and `SEP` both report
 
 Diagnosis
 ---------
-The imbalances are tiny -- about -0.01% on COL2 and -0.08% on SEP -- which is the
-signature of an unconverged recycle loop, not a modelling error. (For contrast, the
-open-loop model's genuine COL-RD imbalance is 6.8-15.9%.)
+The imbalances are tiny, about -0.01% on COL2 and -0.08% on SEP. That is the
+signature of an unconverged recycle loop rather than a modelling error. For
+contrast, the open-loop model's genuine COL-RD imbalance is 6.8-15.9%.
 
 The flowsheet's tear-stream tolerance is set to
 
@@ -21,10 +21,11 @@ block mass-balance check to flag them.
 
 Why this matters more than the warning itself
 ---------------------------------------------
-`flowsheet_closed.yaml` gates feasibility on `accept_status: [0]`. Since COL2 reports
-2 on every re-run, **every case in a sweep would have been recorded as failed** --
-the DOE would have returned 0% feasible and the classifier would have had nothing to
-learn from. This warning had to be resolved before any sweep, not after.
+`flowsheet_closed.yaml` gates feasibility on `accept_status: [0]`. Since COL2
+reports 2 on every re-run, every case in a sweep would have been recorded as
+failed. The DOE would have come back 0% feasible and the classifier would have had
+nothing to learn from. So this warning had to be resolved before any sweep, not
+after.
 """
 
 import argparse

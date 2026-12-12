@@ -1,8 +1,9 @@
 """Batch execution of DOE cases with checkpointing.
 
-A sweep of a few thousand rigorous RD simulations runs for days and will be
-interrupted. Everything here is built around that: results are appended to disk as
-they arrive, and a restarted run skips the cases already present.
+A sweep of a few thousand rigorous RD simulations runs for days and will get
+interrupted at some point. Everything here is built around that. Results are
+appended to disk as they arrive, and a restarted run skips the cases already
+present.
 """
 
 from __future__ import annotations

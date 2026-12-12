@@ -1,7 +1,7 @@
 """Verify that every configured Aspen variable path exists in the real flowsheet.
 
-Run this ONCE before launching a sweep. A wrong input path fails silently -- Aspen
-simply does not change the variable, and you get a few thousand identical results
+Run this once before launching a sweep. A wrong input path fails silently: Aspen
+just does not change the variable, and you get a few thousand identical results
 before anyone notices.
 """
 

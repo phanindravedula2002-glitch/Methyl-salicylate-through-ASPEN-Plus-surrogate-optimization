@@ -5,20 +5,21 @@ inequality constraint.
 
 Objectives: maximise MS mass purity, minimise RD reboiler duty.
 
-TAC was the original second objective and it was the wrong one. Measured on the
-2000-case Aspen sweep, TAC correlates 0.966 with the methanol/SA feed ratio and
-only 0.05 with reboiler duty: raw materials are an order of magnitude larger
-than every other cost term, so TAC is mostly a restatement of how much methanol
-was bought, which the column geometry cannot influence. Pairing it with purity
-gives a front along a single axis -- gross profit correlates 0.9993 with
-conversion and 0.983 with purity, so the two "objectives" were very nearly one.
+TAC was the original second objective and it turned out to be the wrong one.
+Measured on the 2000-case Aspen sweep, TAC correlates 0.966 with the methanol/SA
+feed ratio and only 0.05 with reboiler duty. Raw materials are an order of
+magnitude larger than every other cost term, so TAC is mostly a restatement of
+how much methanol was bought, and the column geometry has almost no say in that.
+Pairing it with purity gives a front strung out along a single axis. Gross profit
+correlates 0.9993 with conversion and 0.983 with purity, so the two objectives
+were very nearly the same objective.
 
 Reboiler duty is what the column actually controls. SHAP puts reflux ratio and
-distillate rate at the top of duty and near the bottom of purity, while
-reac_end and feed_sa_stage dominate purity and barely move duty -- two
-genuinely different mechanisms, which is what makes a front worth drawing.
-TAC and the rest are still predicted and carried on the front as reported
-columns, so the economics stay visible without steering the search.
+distillate rate at the top for duty and near the bottom for purity, while
+reac_end and feed_sa_stage dominate purity and barely move duty. Those are two
+genuinely different mechanisms, which is what makes the front worth drawing. TAC
+and the rest are still predicted and carried on the front as reported columns, so
+the economics stay visible without steering the search.
 """
 
 from __future__ import annotations
@@ -128,7 +129,7 @@ def run_nsga2(
     if res.X is None:
         raise RuntimeError(
             "NSGA-II found no feasible solution. Lower feasibility_threshold, "
-            "or widen the design space -- the classifier may be rejecting everything."
+            "or widen the design space. The classifier may be rejecting everything."
         )
 
     designs = problem._decode(np.atleast_2d(res.X))

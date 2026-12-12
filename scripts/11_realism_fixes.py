@@ -1,9 +1,9 @@
 """Apply the scriptable realism fixes one at a time and measure each one.
 
-Each fix is applied on top of the previous, the base case is re-run, and the
-product state is reported. Applying them together would tell us the combined
-effect but not which change caused what -- and if one of them breaks
-convergence we would not know which.
+Each fix is applied on top of the previous one, the base case is re-run, and the
+product state is reported. Applying them all together would give the combined
+effect but not tell me which change caused what, and if one of them broke
+convergence I would not know which one.
 
     python scripts/11_realism_fixes.py --flowsheet config/flowsheet_closed.yaml
     python scripts/11_realism_fixes.py --flowsheet ... --only zone,pressure
@@ -117,7 +117,7 @@ def main():
         if "pressure" in wanted:
             # The column runs isobaric at 2 bar as shipped. A real trayed column
             # drops pressure down its height, which raises the bottoms
-            # temperature -- the number that decides whether SA decarboxylation
+            # temperature, the number that decides whether SA decarboxylation
             # matters at all.
             be.set(p(*COLRD, "DP_STAGE"), args.dp_stage)
             rows.append(run_and_probe(be, f"2 + dP {args.dp_stage} bar/stage"))
@@ -127,7 +127,7 @@ def main():
             # With a pressure drop the lower stages sit above the 2 bar the
             # feeds are specified at, and Aspen says so: "FEED PRESSURE IS
             # LOWER THAN STAGE PRESSURE". You cannot feed a column against its
-            # own pressure -- the feeds have to be pumped above the bottom
+            # own pressure, so the feeds have to be pumped above the bottom
             # stage. PUMP1 and PUMP2 already exist to do it.
             bottom_p = 2.0 + args.dp_stage * (int(n) - 1)
             feed_p = round(bottom_p + 0.25, 3)
@@ -152,7 +152,7 @@ def main():
             # present where the reaction is supposed to happen. A homogeneous
             # acid cannot catalyse this column as drawn. The physical reading is
             # a solid acid on the reactive trays, where Aspen's liquid holdup is
-            # the catalyst loading -- which is already a design variable. The
+            # the catalyst loading, which is already a design variable. The
             # dissolved acid is then just an inert that contaminates the bottoms
             # and would need neutralising, so it comes out of the feed.
             be.set(p("Data", "Streams", "MEOH", "Input", "FLOW", "MIXED", "SULFU-01"), 0.0)
@@ -164,7 +164,7 @@ def main():
             # liquid at 63 C, which is a solid in a CONVEN stream class that
             # will not complain. Dissolving it in methanol is the usual answer,
             # but at ~0.4 kg SA per kg methanol it would take roughly 1100
-            # kmol/h of methanol to carry 100 kmol/h of SA -- ten times the
+            # kmol/h of methanol to carry 100 kmol/h of SA, ten times the
             # design feed, so the dissolved route is incompatible with this
             # column's feed ratio. The buildable option is a molten feed: hold
             # it just above the melting point, below the ~200 C where

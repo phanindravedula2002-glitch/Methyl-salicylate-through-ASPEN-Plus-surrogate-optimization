@@ -1,8 +1,8 @@
 """Read the block messages after applying the zone + pressure fixes.
 
-BLKSTAT = 2 on COL-RD appeared only once the pressure drop was added, so the
-message text is the thing that says whether that is a real design problem
-(flooding, a dried-out stage) or a convergence grumble.
+BLKSTAT = 2 on COL-RD only appeared once the pressure drop was added, so the
+message text is the thing that tells me whether it is a real design problem
+(flooding, a dried-out stage) or just a convergence grumble.
 """
 
 import argparse

@@ -2,7 +2,7 @@
 
 Wraps the ``Apwn.Document`` COM server so a flowsheet can be driven from Python:
 set input nodes, run, read output nodes, detect non-convergence, and recover from
-the crashes that a few thousand sequential runs will inevitably produce.
+the crashes that a few thousand sequential runs will produce sooner or later.
 
 Only this module needs Windows and a licensed Aspen Plus install. Everything else
 in the package works against :class:`mesa_ml.mock_backend.MockBackend`.
@@ -52,7 +52,7 @@ class AspenBackend:
         self.root = cfg_path.parent
 
         self.inputs: dict[str, str] = self.cfg["inputs"]
-        # Applied once per case but never varied -- recycle return stages, solver
+        # Applied once per case but never varied: recycle return stages, solver
         # limits. Kept out of `inputs` so they cannot be mistaken for design
         # variables, and out of the surrogate's feature list.
         self.fixed_inputs: dict[str, dict] = self.cfg.get("fixed_inputs", {}) or {}
@@ -174,8 +174,8 @@ class AspenBackend:
             if self.run_cfg.get("reinit_each_case", True):
                 self._app.Reinit()
 
-            # NSTAGE first. Every stage-indexed value -- feed stages, reactive-zone
-            # bounds, recycle returns -- is validated against the current stage
+            # NSTAGE first. Every stage-indexed value (feed stages, reactive-zone
+            # bounds, recycle returns) is validated against the current stage
             # count, so shrinking the column after setting them makes Aspen reject
             # the ones now past the bottom. Order is not cosmetic here.
             # NSTAGEMAX must rise before NSTAGE, or a taller column is refused.
@@ -280,12 +280,12 @@ class AspenBackend:
         """Tear the session down and bring it back.
 
         Aspen leaks and eventually wedges, and the SLM licence can drop out from
-        under a long run -- it did once during development, for about twenty
+        under a long run. It did that once during development, for about twenty
         minutes, for no reason visible on this machine. A sweep of several
         thousand cases must survive that rather than dying at case 400 and
         wasting the night, so the retries back off up to ten minutes.
         """
-        log.warning("Aspen fault -- restarting session")
+        log.warning("Aspen fault, restarting session")
         self.close()
 
         delays = [2, 5, 15, 30, 60, 120, 300, 600, 600, 600]

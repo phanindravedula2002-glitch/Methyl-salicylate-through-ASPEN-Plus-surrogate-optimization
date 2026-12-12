@@ -52,7 +52,7 @@ def test_nstagemax_exceeds_nstage(samples):
 
 def test_holdup_range_matches_reactive_zone(samples):
     """The worst bug found: a stale holdup stage range means no catalyst in the
-    column at all -- no reaction, zero product, and no error from Aspen."""
+    column at all: no reaction, zero product, and no error from Aspen."""
     assert (samples["holdup_stage1"] == samples["reac_start"]).all()
     assert (samples["holdup_stage2"] == samples["reac_end"]).all()
     assert (samples["holdup_stage2"] <= samples["n_stages"]).all()
@@ -129,7 +129,7 @@ def test_capital_cost_responds_to_throughput():
     })
     bigger = row.copy()
     bigger["distillate_rate"] = 130.0
-    # Without the diameter estimate both would cost identically -- that was the bug.
+    # Without the diameter estimate both would cost identically. That was the bug.
     assert econ.capital_cost(bigger) > econ.capital_cost(row)
 
 

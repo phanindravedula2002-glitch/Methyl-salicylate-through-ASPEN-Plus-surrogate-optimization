@@ -2,14 +2,15 @@
 
 Two heads:
 
-* a **feasibility classifier** over the whole DOE, converged and failed alike --
-  predicts whether a design point is usable, which is NOT the same as whether
-  Aspen converged (see `feasible_label`);
-* **regressors** fitted on the converged subset only, predicting purity,
-  conversion, duty and TAC.
+* a feasibility classifier over the whole DOE, converged and failed alike. It
+  predicts whether a design point is usable, which is not the same thing as
+  whether Aspen converged (see `feasible_label`).
+* regressors fitted on the converged subset only, predicting purity, conversion,
+  duty and TAC.
 
-Fitting regressors on the full set would be a mistake: failed cases have no
-responses, and imputing them teaches the surrogate physics that does not exist.
+Fitting the regressors on the full set would be a mistake. Failed cases have no
+responses, and imputing them would teach the surrogate physics that does not
+exist.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ FEATURES = [
 TARGETS = ["ms_mass_purity", "ms_purity", "conversion", "rd_reb_duty", "tac"]
 
 # Tree ensembles cannot extrapolate, but an optimiser will happily drive them into
-# corners where the prediction is still nonsense -- a mole fraction above 1, a
+# corners where the prediction is still nonsense: a mole fraction above 1, a
 # negative duty. Clipping to physical bounds is not cosmetic: without it NSGA-II
 # chases impossible designs and the Pareto front is meaningless.
 PHYSICAL_BOUNDS: dict[str, tuple[float, float]] = {
@@ -54,7 +55,7 @@ PHYSICAL_BOUNDS: dict[str, tuple[float, float]] = {
 
 # A design point is "feasible" if it makes sellable product, not if the solver
 # happened to converge. In the 2000-case Aspen sweep only 35 cases failed to
-# converge -- 1.75% -- so a classifier on convergence scores 98% by answering
+# converge, 1.75%, so a classifier on convergence scores 98% by answering
 # "yes" every time and learns nothing. The useful boundary is elsewhere: of the
 # 1,965 converged cases, 272 produce essentially no methyl salicylate at all.
 #
@@ -62,8 +63,8 @@ PHYSICAL_BOUNDS: dict[str, tuple[float, float]] = {
 # an empty gap between them: 272 cases below 0.1, then 1, 1, 4 and 11 cases
 # across the whole 0.1-0.5 range, then the main mass from 0.5 up. Any cut
 # between 0.1 and 0.4 gives the same partition, so the boundary is a real
-# feature of the process -- the column either establishes a reactive regime or
-# it does not -- and the classifier learns where that cliff sits in the design
+# feature of the process. The column either establishes a reactive regime or
+# it does not, and the classifier learns where that cliff sits in the design
 # space. That is the question an optimiser actually needs answered.
 FEASIBLE_PURITY = 0.1
 
@@ -105,7 +106,7 @@ class SurrogateBundle:
     metrics: dict = field(default_factory=dict)
     # Observed range of each target in the training data, and the training
     # points themselves in standardised feature space. Both exist to stop the
-    # optimiser mining extrapolation artefacts -- see `predict` and `novelty`.
+    # optimiser mining extrapolation artefacts. See `predict` and `novelty`.
     train_ranges: dict = field(default_factory=dict)
     train_points: np.ndarray | None = None
     train_mean: np.ndarray | None = None

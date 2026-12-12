@@ -30,7 +30,7 @@ def main() -> int:
 
     if args.backend == "mock":
         backend = MockBackend()
-        print("MOCK BACKEND -- results are for pipeline development only.")
+        print("MOCK BACKEND: results are for pipeline development only.")
     else:
         from mesa_ml.aspen import AspenBackend
 

@@ -72,7 +72,7 @@ class DesignSpace:
         # SEPT-C returns to stage 36 and PMP2 to stage 35, i.e. the bottom two.
         # Pinning them at 35/36 while n_stages varies from 20 to 50 puts them
         # outside the column on every case with fewer than 36 stages, and Aspen
-        # rejects the assignment -- which silently kills the run.
+        # rejects the assignment, which silently kills the run.
         n = out["n_stages"].astype(int)
         out["recycle_septc_stage"] = n
         out["recycle_pmp2_stage"] = np.maximum(n - 1, 1)
@@ -83,12 +83,12 @@ class DesignSpace:
 
         # The catalyst holdup STAGE RANGE is separate from the holdup value. The
         # model stores 1..36; left alone while n_stages varies, the range no longer
-        # matches the reactive zone -- and when it falls outside the column there
+        # matches the reactive zone, and when it falls outside the column there
         # is no holdup at all, so no reaction, and the product comes out as zero
         # MS from a run that otherwise looks fine. Tie it to the reactive zone.
         # Stage 1 is the total condenser and stage n the kettle reboiler. Neither
-        # can hold catalyst -- there is no basket in a reboiler and no liquid
-        # inventory on a total condenser -- so the reactive zone has to live in
+        # can hold catalyst, since there is no basket in a reboiler and no liquid
+        # inventory on a total condenser, so the reactive zone has to live in
         # the column interior. Allowing it to touch either end is what let the
         # shipped base case report 0.948 MS mass fraction where the buildable
         # column gives 0.860. Clamp here so no swept case can claim that credit.
