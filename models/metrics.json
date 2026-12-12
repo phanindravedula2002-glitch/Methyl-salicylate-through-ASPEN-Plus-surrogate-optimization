@@ -1,0 +1,52 @@
+{
+  "classifier": {
+    "n_train": 1840,
+    "accuracy": 0.9739130434782609,
+    "roc_auc": 0.9757706609092001,
+    "feasible_fraction": 0.8639130434782609,
+    "label": "converged and ms_mass_purity >= 0.1",
+    "converged_fraction": 0.9821739130434782
+  },
+  "regressors": {
+    "ms_mass_purity": {
+      "n_train": 1807,
+      "r2_holdout": 0.8492596071107039,
+      "mae_holdout": 0.06223141361658597,
+      "r2_cv_mean": 0.8561336288878494,
+      "r2_cv_std": 0.02548642952493441
+    },
+    "ms_purity": {
+      "n_train": 1807,
+      "r2_holdout": 0.8323444433782409,
+      "mae_holdout": 0.05973846897165169,
+      "r2_cv_mean": 0.8461748337422209,
+      "r2_cv_std": 0.026259952851049092
+    },
+    "conversion": {
+      "n_train": 1807,
+      "r2_holdout": 0.86145607769392,
+      "mae_holdout": 0.061916063065015944,
+      "r2_cv_mean": 0.8719650664615515,
+      "r2_cv_std": 0.022728016741560827
+    },
+    "rd_reb_duty": {
+      "n_train": 1807,
+      "r2_holdout": 0.9925832933392577,
+      "mae_holdout": 37287.89375964188,
+      "r2_cv_mean": 0.9829424814674349,
+      "r2_cv_std": 0.007413613127575248
+    },
+    "tac": {
+      "n_train": 1807,
+      "r2_holdout": 0.9896987843225924,
+      "mae_holdout": 622067.4404917365,
+      "r2_cv_mean": 0.9906148525341028,
+      "r2_cv_std": 0.0005318968213534719
+    }
+  },
+  "trust_region": {
+    "n_points": 2259,
+    "k": 5,
+    "median_knn_distance": 1.5273091586657865
+  }
+}

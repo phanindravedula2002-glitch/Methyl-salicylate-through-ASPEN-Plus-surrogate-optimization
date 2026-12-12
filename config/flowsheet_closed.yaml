@@ -1,0 +1,228 @@
+# Aspen Plus variable-tree map for the CLOSED-LOOP flowsheet.
+#
+# IMPORTANT: verify these node paths once against your own file before a full sweep:
+#     python scripts/00_probe_variables.py --flowsheet config/flowsheet_closed.yaml
+# Aspen node names are stable across most V10-V14 builds but are not guaranteed.
+
+# Verified against Paaji.bkp on 2026-12-10. Topology:
+#
+#   MEOH ---+
+#   SA -----+--> COL-RD --BOTT--> COL2 --COL2B--> PUMP1 --> SEP2 --SEP2B--> COL4
+#   PMP2 ---+      |                 |                                       |
+#   SEPT-C -+      |                 +--COL2T--+                     COL4T (PRODUCT)
+#                  +--TOPP--> SEP <--+         |                             |
+#                              |               |                      COL4B --> PUMP2
+#                            SEPT --> COOLER --+--> SEPT-C ------------------+  |
+#                                                                               |
+#                                       PMP2 <------------------------------- --+
+#
+# Two recycles return to COL-RD: PMP2 (heavy ends from COL4 bottoms, stage 35) and
+# SEPT-C (cooled light ends from SEP, stage 36). That is what makes this the closed
+# loop, and it is why fresh methanol feed here is only 100 kmol/h rather than the
+# 110 kmol/h used in the once-through variants.
+
+name: closed_loop
+file: ../../Paaji.apwz
+rd_block: COL-RD
+
+# Run behaviour
+run:
+  visible: false            # show the Aspen GUI (useful while debugging paths)
+  dialog_suppression: true
+  # Recycle loops take far longer than a once-through flowsheet, and COL-RD here
+  # already carries MAXOL = 75 outer loops. 300 s was too tight for the closed loop.
+  timeout_s: 600
+  reinit_each_case: true    # Reinit() before each run -> reproducible, slower
+  restart_every: 150        # tear down and relaunch Aspen every N cases (leak guard)
+
+# ---------------------------------------------------------------- inputs
+# Each entry maps a design variable to a node in the Aspen variable tree.
+inputs:
+  n_stages:        \Data\Blocks\COL-RD\Input\NSTAGE
+  reac_start:      \Data\Blocks\COL-RD\Input\REAC_STAGE1\#0
+  reac_end:        \Data\Blocks\COL-RD\Input\REAC_STAGE2\#0
+  feed_meoh_stage: \Data\Blocks\COL-RD\Input\FEED_STAGE\MEOH
+  feed_sa_stage:   \Data\Blocks\COL-RD\Input\FEED_STAGE\SA
+  reflux_ratio:    \Data\Blocks\COL-RD\Input\BASIS_RR
+  distillate_rate: \Data\Blocks\COL-RD\Input\BASIS_D
+  pressure:        \Data\Blocks\COL-RD\Input\PRES1
+
+  # Feeds and recycles must enter above the bottom stage, and the bottom stage
+  # pressure moves with both the swept column pressure and the stage count, so
+  # these cannot be fixed. doe.py derives all five from pressure and n_stages.
+  feed_pressure_sa:     \Data\Streams\SA\Input\PRES\MIXED
+  feed_pressure_meoh:   \Data\Streams\MEOH\Input\PRES\MIXED
+  feed_pressure_pump1:  \Data\Blocks\PUMP1\Input\PRES
+  feed_pressure_pump2:  \Data\Blocks\PUMP2\Input\PRES
+  feed_pressure_cooler: \Data\Blocks\COOLER\Input\PRES
+  holdup:          \Data\Blocks\COL-RD\Input\LHLDP\#0
+  # FRESH feed only. Setting TOTFLOW rescales the stream and preserves its
+  # composition, so the 0.05 kmol/h H2SO4 riding with the methanol stays in
+  # proportion. Total methanol reaching the column is this plus the two recycles.
+  meoh_flow:       \Data\Streams\MEOH\Input\TOTFLOW\MIXED
+  sa_flow:         \Data\Streams\SA\Input\TOTFLOW\MIXED
+
+  # Recycle return stages. These MUST track n_stages (doe.py derives them as
+  # n_stages and n_stages-1, mirroring the base case's 36 and 35). Held fixed at
+  # 35/36 they fall outside the column whenever n_stages < 36, and Aspen rejects
+  # the assignment with a VASetV fault that leaves the case unsolved.
+  recycle_septc_stage: \Data\Blocks\COL-RD\Input\FEED_STAGE\SEPT-C
+  recycle_pmp2_stage:  \Data\Blocks\COL-RD\Input\FEED_STAGE\PMP2
+
+  # Maximum stage count. The stored model caps at 37; without raising it, every
+  # case above 37 stages is rejected.
+  n_stages_max:    \Data\Blocks\COL-RD\Input\NSTAGEMAX
+
+  # Catalyst holdup STAGE RANGE -- distinct from the holdup value above, and the
+  # single most dangerous stale value in this model. Stored as 1..36. If it is not
+  # moved with the reactive zone, cases can run to completion with no catalyst
+  # holdup in the column at all: no reaction, zero MS in the product, and no error.
+  holdup_stage1:   \Data\Blocks\COL-RD\Input\HOLD_STAGE1\#0
+  holdup_stage2:   \Data\Blocks\COL-RD\Input\HOLD_STAGE2\#0
+
+# Applied once when the session opens, not per case: flowsheet-level settings that
+# do not vary with the design point.
+fixed_inputs:
+  # Outer-loop limit. The stored model uses 75; raising it trades runtime for a
+  # better converged fraction, which is usually the right trade in a sweep.
+  max_outer_loops:      {path: \Data\Blocks\COL-RD\Input\MAXOL, value: 100}
+
+  # --- CORRECTIONS APPLIED ON EVERY CASE (see docs/SIMULATION_AUDIT.md) ---
+
+  # Tear-stream tolerance. The model ships at 1e-3, ten times looser than Aspen's
+  # 1e-4 default. With two recycles into COL-RD that leaves COL2 and SEP reporting
+  # BLKSTAT = 2 "BLOCK IS IN MASS IMBALANCE" on every re-run -- which, against
+  # accept_status: [0], would have marked EVERY swept case as failed.
+  # At 1e-5 all blocks close to better than 0.0002% and report BLKSTAT = 0.
+  # Verified by scripts/08_fix_convergence.py. Product purity is unaffected
+  # (0.95193 -> 0.95185), confirming it was a convergence artefact, not physics.
+  conv_tolerance:       {path: \Data\Convergence\Conv-Options\Input\TOL, value: 1.0e-5}
+  conv_wegstein_maxit:  {path: \Data\Convergence\Conv-Options\Input\WEG_MAXIT, value: 100}
+
+  # UNIFAC-estimate the UNIQUAC pairs the databanks do not cover -- every pair
+  # involving the product MS. Verified by scripts/07_fix_binary_parameters.py;
+  # effect on product purity is -0.43%.
+  estimate_binary_params:
+    path: '\Data\Properties\Parameters\Binary Interaction\UNIQ-1\Input\ESTIMATE\UNIQ'
+    value: 'YES'
+
+  # --- REALISM FIXES (measured by scripts/11_realism_fixes.py, 2026-12-11) ---
+  # Each was applied on top of the last and the base case re-run. Effect on
+  # product MS mass fraction, cumulative:
+  #   as swept            0.9476
+  #   + interior zone     0.7956   <-- the big one
+  #   + pressure drop     0.8199
+  #   + repressured feeds 0.8199   (clears a block warning, no physics change)
+  #   + H2SO4 removed     0.8593
+  #   + molten SA feed    0.8597   (reboiler duty -21%, moved to an off-sheet melter)
+
+  # Stage 1 is the total condenser and stage NSTAGE the kettle reboiler.
+  # Catalyst in either is not buildable: there is no catalyst basket in a
+  # reboiler. The shipped model put the reactive zone across both, and that
+  # alone accounts for 15 points of the headline purity.
+  # NOTE: these two are overridden per case by doe.py's derived reac_start /
+  # reac_end; they are here so a bare base-case run is also physical.
+  reac_zone_start: {path: '\Data\Blocks\COL-RD\Input\REAC_STAGE1\#0', value: 2}
+  hold_zone_start: {path: '\Data\Blocks\COL-RD\Input\HOLD_STAGE1\#0', value: 2}
+
+  # The column was isobaric at 2 bar. 0.0068 bar/stage is about 0.1 psi/tray,
+  # a standard sieve-tray figure. This raises the bottoms temperature, which is
+  # what decides whether SA decarboxylation is a real risk.
+  stage_pressure_drop: {path: '\Data\Blocks\COL-RD\Input\DP_STAGE', value: 0.0068}
+
+  # With a pressure drop the lower stages sit above the 2 bar the feeds were
+  # specified at, and Aspen refuses: "FEED PRESSURE IS LOWER THAN STAGE
+  # PRESSURE". Feeds and both recycles are pumped above the bottom stage.
+  # (feed/recycle pressures are per-case inputs -- see `inputs`, feed_pressure_*)
+
+  # Measured: H2SO4's liquid mole fraction over the reactive zone runs 1e-21 to
+  # 1e-6, reaching 0.019 only on stage 35. It is the heaviest component, so it
+  # drains to the bottom and is simply not present where the reaction happens.
+  # A homogeneous acid cannot catalyse this column as drawn. The physical
+  # reading is a solid acid on the reactive trays, where Aspen's liquid holdup
+  # IS the catalyst loading -- already a design variable. The dissolved acid is
+  # then an inert that contaminates the bottoms, so it leaves the feed.
+  no_dissolved_acid: {path: '\Data\Streams\MEOH\Input\FLOW\MIXED\SULFU-01', value: 0.0}
+
+  # Salicylic acid melts at 158.6 C and was fed as a liquid at 63 C -- a solid,
+  # which a CONVEN stream class will not flag. Dissolving it in methanol would
+  # need ~1100 kmol/h of methanol for 100 kmol/h of SA, ten times the design
+  # feed, so the solution route is incompatible with this feed ratio. A molten
+  # feed just above the melting point and well below the ~200 C where
+  # decarboxylation sets in is the buildable option.
+  sa_feed_molten: {path: '\Data\Streams\SA\Input\TEMP\MIXED', value: 165.0}
+
+  # COL4 ran at 1 bar, which put its bottoms at 254.8 C -- and that bottoms is
+  # ~99% salicylic acid on its way back round the PUMP2 recycle. SA
+  # decarboxylates to phenol + CO2 above roughly 200 C, and that reaction is
+  # not in R-1, so the flowsheet was quietly recycling acid through a
+  # temperature that would destroy it while reporting no loss at all. Methyl
+  # salicylate boils at 222 C at atmospheric, which is why this duty is done
+  # under vacuum industrially. Measured bottoms temperature against COL4
+  # pressure (scripts/15_col4_vacuum.py):
+  #     1.00 bar -> 254.8 C      0.25 bar -> 211.1 C
+  #     0.50 bar -> 231.7 C      0.10 bar -> 187.1 C      0.05 bar -> 171.1 C
+  # Product purity is flat across all of them (0.8597 -> 0.8601), so this costs
+  # nothing in separation and buys the whole decarboxylation margin.
+  # NOT COSTED: a vacuum system (ejector or dry pump) is real capital and real
+  # steam that economics.py does not yet carry. See docs/SIMULATION_AUDIT.md.
+  col4_vacuum: {path: '\Data\Blocks\COL4\Input\PRES1', value: 0.1}
+
+# ---------------------------------------------------------------- outputs
+# PRODUCT IS COL4T, NOT COL4B.
+# The costing scenario prices COL4T at 5.0 with SOURCEBLK = COL4, and COL4B is
+# pumped straight back to COL-RD by PUMP2. COL4 runs at D:F = 0.94, so 94% of its
+# feed leaves overhead as product and the 6% bottoms carries unconverted SA around
+# the loop. Reading purity off COL4B would report the recycle, not the product.
+outputs:
+  ms_purity:        \Data\Streams\COL4T\Output\MOLEFRAC\MIXED\MS
+  ms_mass_purity:   \Data\Streams\COL4T\Output\MASSFRAC\MIXED\MS
+  ms_flow:          \Data\Streams\COL4T\Output\MOLEFLMX\MIXED
+  ms_mole_flow:     \Data\Streams\COL4T\Output\MOLEFLOW\MIXED\MS
+  sa_out_flow:      \Data\Streams\COL4T\Output\MOLEFLOW\MIXED\SA
+  water_out_flow:   \Data\Streams\COL4T\Output\MOLEFLOW\MIXED\WATER
+
+  # Recycle loads. These are the diagnostic that tells you whether a design is
+  # quietly accumulating material around the loop rather than converting it.
+  recycle_pmp2:     \Data\Streams\PMP2\Output\MOLEFLMX\MIXED
+  recycle_septc:    \Data\Streams\SEPT-C\Output\MOLEFLMX\MIXED
+
+  # Global run status. Recorded, not gated on, until the probe confirms the
+  # convention on your build -- treat a nonzero value as a reason to inspect.
+  run_status:       \Data\Results Summary\Run-Status\Output\UOSSTAT2
+  rd_reb_duty:      \Data\Blocks\COL-RD\Output\REB_DUTY
+  rd_cond_duty:     \Data\Blocks\COL-RD\Output\COND_DUTY
+  col2_reb_duty:    \Data\Blocks\COL2\Output\REB_DUTY
+  col2_cond_duty:   \Data\Blocks\COL2\Output\COND_DUTY
+  col4_reb_duty:    \Data\Blocks\COL4\Output\REB_DUTY
+  col4_cond_duty:   \Data\Blocks\COL4\Output\COND_DUTY
+  rd_diameter:      \Data\Blocks\COL-RD\Output\DIAM4
+  bottoms_temp:     \Data\Blocks\COL-RD\Output\BOTTOM_TEMP
+
+# Block convergence status. Aspen convention: 0 = converged normally,
+# negative = errors, positive = warnings.
+status:
+  rd:   \Data\Blocks\COL-RD\Output\BLKSTAT
+  col2: \Data\Blocks\COL2\Output\BLKSTAT
+  col4: \Data\Blocks\COL4\Output\BLKSTAT
+
+# A run is marked feasible only if every status node is in this set AND every
+# required output is non-null.
+# 0 = clean, 2 = warnings. Warnings are ACCEPTED here and the real test is the
+# measured mass balance below.
+#
+# Why: on a two-recycle flowsheet Aspen raises BLKSTAT = 2 "BLOCK IS IN MASS
+# IMBALANCE" for residuals around 0.01-0.08%, far below anything that matters.
+# Gating on [0] alone marked every single off-design case as failed -- the sweep
+# would have returned 0% feasible and the classifier would have learned nothing.
+# The status is still recorded per case, so it remains available as a feature.
+accept_status: [0, 2]
+
+# The honest feasibility test: does the flowsheet conserve mass?
+# Boundary streams only -- recycles are internal and must not be counted.
+mass_balance:
+  feeds:    [MEOH, SA]
+  products: [COL4T, SEPB, SEP2T]
+  tolerance_pct: 0.5
+
+required_outputs: [ms_purity, ms_flow, rd_reb_duty]

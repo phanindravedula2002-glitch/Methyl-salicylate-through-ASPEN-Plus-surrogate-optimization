@@ -1,0 +1,15 @@
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+xgboost>=2.0
+pymoo>=0.6.1
+shap>=0.44
+matplotlib>=3.8
+pyyaml>=6.0
+openpyxl>=3.1
+pytest>=8.0
+
+# Windows only -- required for the real Aspen Plus backend.
+# The mock backend and the whole ML pipeline run without it.
+pywin32>=306; sys_platform == "win32"

@@ -1,0 +1,34 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Fitted models: ~21 MB of joblib binaries, rebuilt in minutes by
+# scripts/03_train_models.py. The metrics and metadata ARE committed, because
+# they are the numbers the docs quote.
+models/*
+!models/.gitkeep
+!models/metrics.json
+!models/metadata.json
+
+# Mock-backend output must never be mistaken for a result.
+data/raw/runs.csv
+# Derived: rebuilt by the training script from the two files below.
+data/raw/runs_enriched.csv
+
+logs/
+
+# Aspen working files
+*.apw
+*.bkp
+*.apwz
+*.appdf
+*.his
+*.rep
+*.cpm
+*.def
+~$*
+
+.pytest_cache/
+.ipynb_checkpoints/

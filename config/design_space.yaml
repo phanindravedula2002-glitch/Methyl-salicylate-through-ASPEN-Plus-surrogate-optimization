@@ -1,0 +1,122 @@
+# Design space for the reactive distillation optimisation.
+# Edit ranges here; no code change is needed.
+#
+# Integer variables declared with `relative_to` are sampled as a FRACTION of the
+# referenced variable and then rounded, which keeps feed/reactive stages inside the
+# column no matter what NSTAGE the sampler picks.
+
+variables:
+
+  n_stages:
+    type: int
+    low: 20
+    high: 50
+    description: Total theoretical stages in the RD column (incl. condenser/reboiler)
+
+  reac_start:
+    type: int
+    low: 1
+    high: 10
+    description: First reactive stage (counted from the top)
+
+  reac_end_frac:
+    type: float
+    low: 0.60
+    high: 1.00
+    relative_to: n_stages
+    description: Last reactive stage as a fraction of n_stages
+
+  feed_meoh_frac:
+    type: float
+    low: 0.50
+    high: 1.00
+    relative_to: n_stages
+    description: Methanol feed stage as a fraction of n_stages
+
+  feed_sa_frac:
+    type: float
+    low: 0.40
+    high: 0.98
+    relative_to: n_stages
+    description: Salicylic acid feed stage as a fraction of n_stages
+
+  reflux_ratio:
+    type: float
+    low: 0.5
+    high: 8.0
+    description: RD column molar reflux ratio
+
+  distillate_rate:
+    type: float
+    low: 60.0
+    high: 130.0
+    units: kmol/h
+    description: RD column molar distillate rate
+
+  meoh_sa_ratio:
+    type: float
+    low: 0.9
+    high: 2.5
+    description: >
+      FRESH methanol to salicylic acid molar feed ratio. In the closed loop the
+      base case is 1.0 (100 / 100 kmol/h) because the PMP2 and SEPT-C recycles
+      supply the rest; the once-through variants use 1.1. Ratios much below 1.0
+      starve the reaction, so the lower bound sits just under stoichiometric.
+
+  pressure:
+    type: float
+    low: 1.0
+    high: 4.0
+    units: bar
+    description: RD column operating pressure (stage 1)
+
+  holdup:
+    type: float
+    low: 0.5
+    high: 6.0
+    units: kmol
+    description: Liquid molar holdup per reactive stage
+
+# Constraints applied to each sample before it is sent to the simulator.
+# Samples that fail are repaired where possible, otherwise rejected and resampled.
+constraints:
+  - "feed_sa_stage <= feed_meoh_stage"       # heavy reactant fed above the light one
+  - "reac_start < reac_end"
+  - "reac_end <= n_stages"
+  - "distillate_rate < total_feed_rate"       # cannot distil more than is fed
+
+# Fixed basis -- the closed-loop model's throughput (Paaji.bkp).
+basis:
+  # PLANT SCALE -- a claim about what plant this is, not a modelling detail.
+  #
+  # At 100 kmol/h of fresh SA and the measured 87.3% yield the plant makes
+  # about 106,000 t/yr of methyl salicylate. The world market for pharma-grade
+  # MS is on the order of 40,000 t/yr, so as drawn this is roughly 2.5x global
+  # demand -- a number no techno-economic conclusion survives contact with.
+  #
+  # The arithmetic for any target, at 87.3% yield, MW 152.15, 8766 h/yr:
+  #     sa_feed_rate [kmol/h] = target [t/yr] * 1e3 / (8766 * 152.15 * 0.873)
+  #       100,000 t/yr -> 86.0      12,000 t/yr -> 10.3
+  #        40,000 t/yr -> 34.4       5,000 t/yr ->  4.3
+  #
+  # Scaling here is clean: the sweep varies stage count itself, and
+  # economics.py sizes column diameter and exchanger area from the flows, so
+  # capital follows throughput rather than staying pinned to the original
+  # design. What it does NOT do is re-optimise the column for the new duty --
+  # that is what the sweep is for.
+  #
+  # Left at 100.0 so the current sweep stays comparable with the archived
+  # pre-fix run. Change this one number and regenerate the DOE to rescale.
+  sa_feed_rate: 100.0      # kmol/h, fresh
+  feed_temperature: 63.0   # degC, both feeds at 2 bar
+  catalyst_flow: 0.0       # H2SO4 removed: measured absent from the reactive
+                           # zone (1e-21 mole fraction), so it catalysed
+                           # nothing and only diluted the bottoms. The real
+                           # catalyst is solid acid on the trays, and its
+                           # loading is the `holdup` design variable.
+  operating_hours: 8766.0  # h/yr, matches the model's own OPER_YEAR and
+                           # config/economics.yaml
+
+  # Used by doe.py to derive feed pressures; see fixed_inputs in the flowsheet.
+  stage_pressure_drop: 0.0068   # bar per stage
+  feed_pressure_margin: 0.25    # bar above the bottom stage

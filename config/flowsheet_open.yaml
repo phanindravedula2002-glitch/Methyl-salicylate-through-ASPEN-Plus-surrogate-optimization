@@ -1,0 +1,71 @@
+# Aspen Plus variable-tree map for the OPEN-LOOP flowsheet.
+#
+# WARNING -- READ docs/BASECASE.md BEFORE USING THIS.
+# The stored results in this model contain
+#     BLOCK COL-RD IS NOT IN MASS BALANCE
+# with relative differences of 6.8% and 15.9% on two recorded runs. Any surrogate
+# trained on it learns a flowsheet that does not conserve mass. Fix the balance
+# first; this config exists so the open-vs-closed comparison can be run once that
+# is done, not so it can be swept today.
+#
+# Topology (no recycle returns to COL-RD):
+#   MEOH, SA --> COL-RD --BOTT--> COL2 --COL2B--> COOLER --> PUMP1 --> SEP2
+#                   |                                                   |
+#                   +--TOPP--> SEP                              SEP2B --> COL4
+#
+# Fresh methanol here is 110 kmol/h (ratio 1.1), against 100 in the closed loop,
+# because nothing is recycled back.
+
+name: open_loop
+file: ../../Aspen_project[1]_open_loop[1].apwz
+rd_block: COL-RD
+
+run:
+  visible: false
+  dialog_suppression: true
+  timeout_s: 300            # no recycle, so cases are much faster than the closed loop
+  reinit_each_case: true
+  restart_every: 150
+
+inputs:
+  n_stages:        \Data\Blocks\COL-RD\Input\NSTAGE
+  reac_start:      \Data\Blocks\COL-RD\Input\REAC_STAGE1\#0
+  reac_end:        \Data\Blocks\COL-RD\Input\REAC_STAGE2\#0
+  feed_meoh_stage: \Data\Blocks\COL-RD\Input\FEED_STAGE\MEOH
+  feed_sa_stage:   \Data\Blocks\COL-RD\Input\FEED_STAGE\SA
+  reflux_ratio:    \Data\Blocks\COL-RD\Input\BASIS_RR
+  distillate_rate: \Data\Blocks\COL-RD\Input\BASIS_D
+  pressure:        \Data\Blocks\COL-RD\Input\PRES1
+  holdup:          \Data\Blocks\COL-RD\Input\LHLDP\#0
+  meoh_flow:       \Data\Streams\MEOH\Input\TOTFLOW\MIXED
+  sa_flow:         \Data\Streams\SA\Input\TOTFLOW\MIXED
+
+outputs:
+  ms_purity:        \Data\Streams\COL4T\Output\MOLEFRAC\MIXED\MS
+  ms_mass_purity:   \Data\Streams\COL4T\Output\MASSFRAC\MIXED\MS
+  ms_flow:          \Data\Streams\COL4T\Output\MOLEFLMX\MIXED
+  ms_mole_flow:     \Data\Streams\COL4T\Output\MOLEFLOW\MIXED\MS
+  sa_out_flow:      \Data\Streams\COL4T\Output\MOLEFLOW\MIXED\SA
+  water_out_flow:   \Data\Streams\COL4T\Output\MOLEFLOW\MIXED\WATER
+  rd_reb_duty:      \Data\Blocks\COL-RD\Output\REB_DUTY
+  rd_cond_duty:     \Data\Blocks\COL-RD\Output\COND_DUTY
+  col2_reb_duty:    \Data\Blocks\COL2\Output\REB_DUTY
+  col2_cond_duty:   \Data\Blocks\COL2\Output\COND_DUTY
+  col4_reb_duty:    \Data\Blocks\COL4\Output\REB_DUTY
+  col4_cond_duty:   \Data\Blocks\COL4\Output\COND_DUTY
+  rd_diameter:      \Data\Blocks\COL-RD\Output\DIAM4
+  bottoms_temp:     \Data\Blocks\COL-RD\Output\BOTTOM_TEMP
+  run_status:       \Data\Results Summary\Run-Status\Output\UOSSTAT2
+
+  # Mass-balance closure on the reactive column. This is the open issue with this
+  # model, so record it on every case rather than discovering it afterwards.
+  rd_mass_in:       \Data\Blocks\COL-RD\Output\TOT_MASS_IN
+  rd_mass_out:      \Data\Blocks\COL-RD\Output\TOT_MASS_OUT
+
+status:
+  rd:   \Data\Blocks\COL-RD\Output\BLKSTAT
+  col2: \Data\Blocks\COL2\Output\BLKSTAT
+  col4: \Data\Blocks\COL4\Output\BLKSTAT
+
+accept_status: [0]
+required_outputs: [ms_purity, ms_flow, rd_reb_duty]

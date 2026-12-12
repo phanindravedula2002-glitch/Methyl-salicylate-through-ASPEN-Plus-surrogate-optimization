@@ -1,0 +1,112 @@
+# Economic basis.
+#
+# Stream prices are taken directly from the STREAM-PRICE block of the Aspen costing
+# scenario so that the ML objective reproduces the original techno-economic analysis
+# rather than inventing a new basis.
+
+operating_hours: 8766.0     # h/yr -- matches the model's own OPER_YEAR
+payback_years: 3.0          # capital annualisation factor denominator
+currency: USD
+
+stream_prices:              # per kg
+  MEOH: 0.5
+  SA: 4.0
+  MS: 5.0
+  WATER: 0.0
+
+molecular_weights:          # kg/kmol
+  MEOH: 32.04
+  SA: 138.12
+  MS: 152.15
+  WATER: 18.02
+  SULFU-01: 98.08
+
+utilities:
+  # cost per GJ of duty
+  hpsteam: 9.80
+  lpsteam: 6.50
+  hot_oil: 12.00
+  cooling_water: 0.35
+  electricity: 16.80
+
+# Guthrie-style capital correlations, bare-module basis, CEPCI-adjusted.
+# Set cepci_current to the index you cite in the report.
+capital:
+  cepci_base: 397.0
+  cepci_current: 800.0
+  column_shell:
+    # C = a * D^b * H^c   (D in m, H in m)
+    a: 17640.0
+    b: 1.066
+    c: 0.802
+  tray:
+    a: 229.0
+    b: 1.55
+  heat_exchanger:
+    # C = a * A^b   (A in m2)
+    a: 7296.0
+    b: 0.65
+  installation_factor: 4.07
+
+# Heat-transfer coefficients for sizing exchangers from duty, kW/m2/K
+heat_transfer:
+  reboiler_U: 0.8
+  condenser_U: 0.6
+  reboiler_dT: 34.8
+  condenser_dT: 13.9
+
+# Tray spacing used to turn stage count into column height, m
+tray_spacing: 0.6
+
+# ---------------------------------------------------------------- duty units
+# The model's unit set is METCBAR and the raw duty numbers it reports are far
+# too large to be kilowatts: the RD condenser reads ~724,000 against a vapour
+# load whose latent heat is on the order of 2,800 kW. Everything that converts
+# a duty multiplies by this factor first, so the whole basis is corrected in
+# one place once the unit is confirmed against Aspen.
+# VERIFIED 2026-12-11 against the live model (scripts/16_check_duty_units.py):
+# every duty node reports UnitString 'cal/sec', so the factor is the thermo-
+# chemical calorie, 4.184 J.  1 cal/s = 4.184e-3 kW.
+# Sanity check: the RD condenser reads 719,139 cal/s -> 3,009 kW, against a
+# hand latent-heat estimate of ~2,800 kW for the same vapour load.
+duty_to_kw: 4.184e-3
+
+# -------------------------------------------- equipment not on the flowsheet
+auxiliaries:
+  # Feeding SA molten is what made it a physically possible feed, and it cut
+  # the RD reboiler duty by 21%. That heat moved to a melter the flowsheet does
+  # not show. Counting the saving without the melter is claiming free energy.
+  sa_melter:
+    storage_temp_c: 25.0
+    melting_point_c: 158.6
+    feed_temp_c: 165.0
+    cp_solid_kj_kg_k: 1.26
+    cp_liquid_kj_kg_k: 1.60
+    heat_of_fusion_kj_kg: 195.0     # ~27 kJ/mol over MW 138.12; literature
+                                    # values vary, so treat as approximate
+
+  # COL4 at 0.1 bar is what keeps its bottoms below the temperature where
+  # salicylic acid decarboxylates. Holding that vacuum costs capital and
+  # motive steam. Sized off condenser duty as a proxy for vapour load.
+  vacuum_system:
+    applies_below_bar: 0.9
+    assumed_pressure_bar: 0.1
+    cost_a: 9500.0
+    cost_b: 0.55
+    motive_steam_fraction: 0.08
+
+# ------------------------------------------------ the idealised separators
+# SEP and SEP2 are Aspen `Sep` blocks -- they split by a typed-in fraction with
+# no stages, no energy and no capital. Removing water is what drives this
+# equilibrium, so the closed loop's entire advantage currently rests on two
+# units that cannot be built. Replacing them needs blocks created, which the
+# COM variable tree refuses, so they are charged for analytically here until
+# the GUI work is done. Methanol/water is an ordinary split -- fully miscible,
+# no azeotrope, boiling points 65 and 100 C -- so a shortcut estimate is a fair
+# stand-in and is much closer to the truth than zero.
+separator_columns:
+  stages: 20
+  reflux_ratio: 1.2
+  latent_heat_kj_kmol: 38000.0      # between methanol 35,200 and water 40,700
+  temp_c: 90.0
+  pressure_bar: 2.0
