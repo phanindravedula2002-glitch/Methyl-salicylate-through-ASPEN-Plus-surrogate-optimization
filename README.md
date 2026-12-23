@@ -29,7 +29,10 @@ therefore reports a Pareto front computed exclusively from rigorous simulation r
 non-dominated designs, zero model error by construction), and positions the surrogate as a
 screening tool that proposes candidates worth simulating. Two of the three designs at the
 knee of the delivered front originated from surrogate screening, which demonstrates the
-screening role working as intended.
+screening role working as intended. The energy knee is not the economic optimum, however:
+because raw materials dominate cost, cost per kilogram of product falls as purity rises, and
+the cheapest converged design that meets a 95% purity specification is a 99.6% design at
+$3.84/kg (section 4.9).
 
 **Keywords:** reactive distillation, methyl salicylate, Aspen Plus automation, surrogate
 modelling, NSGA-II, design of experiments, techno-economic analysis.
@@ -680,14 +683,13 @@ Three observations follow.
 
 **The trade-off is extremely steep at the top.** Moving from 0.956 to 0.999 purity raises
 the reboiler duty from 264,796 to 3,489,606 cal/s, a 13-fold energy penalty for the final
-four percentage points. Any specification above about 0.96 should be interrogated hard, and
-a finishing step outside the column is almost certainly cheaper than buying the last points
-thermally.
+four percentage points. This is an energy statement only. Section 4.9 shows that in money
+terms the extra steam is small, because utilities are about 1% of total annual cost.
 
-**There is a clear knee near 0.92 purity at approximately 211,000 cal/s.** Below it, purity
-is nearly free; above it, each point costs progressively more. This is the defensible
-operating recommendation from the study, and it is a recommendation that could not have been
-made from a handful of hand-built cases.
+**There is a clear energy knee near 0.92 purity at approximately 211,000 cal/s.** Below it,
+purity costs little extra steam; above it, each point costs progressively more steam. It is
+the right operating point only if energy is the sole concern. It is not the economic
+optimum, and section 4.9 explains why.
 
 **The infill round supplies two thirds of the front**, and all of the segment between 0.82
 and 0.956 purity. The global LHS had never sampled there. This is a methodological result in
@@ -732,6 +734,59 @@ salicylic acid conversion, and column design matters mainly through how much aci
 This is consistent with the 0.9993 correlation between gross profit and conversion reported
 in section 3.8, and it is why TAC was unsuitable as an optimization objective.
 
+### 4.9 Economic optimum and purity specifications
+
+The Pareto front answers the question "what is the least steam needed for each purity?". A
+customer specification asks a different question: "what is the cheapest way to deliver at
+least X purity?". To answer it, `scripts/20_purity_spec.py` reads all 2,259 converged cases
+in `data/raw/runs_enriched.csv`, computes the cost per kilogram of methyl salicylate
+(TAC divided by annual product mass, at 152.15 kg/kmol and 8,766 h/yr), and picks the
+cheapest case that meets each specification.
+
+Correlation with cost per kilogram, over the 1,413 cases at or above 0.80 purity:
+conversion -0.911, purity -0.455, reboiler duty -0.025. Utilities run between $3.8M and
+$8.9M per year while TAC runs between $510M and $538M, so steam is about 1% of the bill.
+Cost is driven by how much salicylic acid is converted, and the designs that convert more
+acid are also the designs that reach higher purity.
+
+| Purity band | Cases | Best $/kg | Median $/kg | Best gross profit ($M/yr) | Min duty (cal/s) |
+|---|---|---|---|---|---|
+| 0.80-0.85 | 387 | 3.964 | 4.056 | 138.2 | 165,021 |
+| 0.85-0.90 | 436 | 3.911 | 4.031 | 145.3 | 186,909 |
+| 0.90-0.92 | 210 | 3.908 | 4.010 | 145.6 | 201,090 |
+| 0.92-0.95 | 234 | 3.889 | 3.986 | 148.2 | 210,617 |
+| 0.95-0.97 | 101 | 3.869 | 3.963 | 150.9 | 232,983 |
+| 0.97-0.99 | 35 | 3.848 | 3.901 | 153.7 | 370,382 |
+| 0.99-1.00 | 10 | 3.840 | 3.865 | 154.7 | 532,948 |
+
+Both the best and the median cost per kilogram fall monotonically with purity. For a
+specification of at least 0.95 purity, 146 cases qualify, and the three natural choices
+differ:
+
+| Choice | Case | Purity | Duty (cal/s) | $/kg | Gross profit ($M/yr) |
+|---|---|---|---|---|---|
+| Minimum cost per kg (also maximum profit) | 1130 | 0.9961 | 661,200 | 3.840 | 154.7 |
+| Minimum TAC | 306 | 0.9847 | 562,782 | 3.893 | 145.2 |
+| Minimum duty | 100100 | 0.9501 | 233,000 | 4.003 | 127.6 |
+
+Case 1130 (29 stages, reflux ratio 0.98, distillate 109.8 kmol/h, MeOH/SA ratio 1.02,
+3.14 bar, holdup 2.72) is also the cheapest design for the 0.97 and 0.99 specifications.
+Choosing it over the minimum-duty design costs about 430,000 cal/s more steam and earns about
+$27M per year more gross profit. For comparison, a design at the 0.92 energy knee
+(purity 0.9171, 205,425 cal/s) costs $4.04/kg and earns $122M per year.
+
+One check matters here. 178 converged cases reach complete conversion, and a reader could
+suspect they distort the result. Removing them leaves the picture unchanged: cost per kg
+still falls in every band, and the cheapest design meeting 0.95 becomes case 38 (purity
+0.9917, conversion 0.997, $3.855/kg).
+
+Two caveats bound this conclusion. It holds because raw materials dominate cost, and it
+uses one flat product price of $5/kg; a market that pays no premium for purity, or much
+cheaper acid, would change the balance. And it is a selection from simulated cases, so the
+chosen design is a rigorous Aspen result, not a surrogate prediction. The practical rule for
+a customer specification is therefore: filter rigorous cases by the specification, rank by
+cost per kilogram, and re-simulate the winner with a small safety margin before committing.
+
 ---
 
 ## 5. Conclusions
@@ -758,13 +813,19 @@ in section 3.8, and it is why TAC was unsuitable as an optimization objective.
    to 8%, and found a genuinely better design, but could not close the gap.
 
 5. **The defensible deliverable is a front computed from rigorous results only.** 31
-   non-dominated designs spanning 0.816 to 0.999 purity, with a knee near 0.92 purity at
-   approximately 211,000 cal/s, and a 13-fold energy penalty for the last four percentage
-   points of purity.
+   non-dominated designs spanning 0.816 to 0.999 purity, with an energy knee near 0.92
+   purity at approximately 211,000 cal/s, and a 13-fold energy penalty for the last four
+   percentage points of purity.
 
 6. **The surrogate's correct role is screening, and in that role it worked.** Two of the
    three designs at the knee of the delivered front were located by surrogate-guided search,
    and the infill round it motivated supplied two thirds of the entire front.
+
+7. **The energy knee is not the economic optimum.** Because raw materials dominate cost and
+   higher purity comes with higher conversion, cost per kilogram falls as purity rises. The
+   cheapest design that meets a 95% specification is a 99.6% design at $3.84/kg, against
+   $4.00/kg for the minimum-energy design that just meets 95%. Energy-only fronts should not
+   be read as operating recommendations without this economic check.
 
 The broader methodological conclusion is that a surrogate-based optimization study is only
 as credible as its rigorous validation step. Had this work stopped at the round-1 Pareto
@@ -849,6 +910,7 @@ python scripts/05_validate.py --backend aspen --pareto results/pareto_round2.csv
     --out results/validation_round2.csv
 
 python scripts/19_rigorous_front.py
+python scripts/20_purity_spec.py --specs 0.95 0.97 0.99
 ```
 
 Runtime is roughly 4 s per converged case, more in the hard corners. The 2,000-case sweep
@@ -874,7 +936,7 @@ src/mesa_ml/
   models.py       feasibility classifier, regressors, trust region, SHAP
   optimize.py     NSGA-II problem definition and front extraction
   plots.py        parity, Pareto, SHAP and feasibility figures
-scripts/          00-06 pipeline, 07-17 diagnostics, 18-19 infill and final front
+scripts/          00-06 pipeline, 07-17 diagnostics, 18-20 infill, final front, purity spec
 data/doe/         sampled designs (committed)
 data/raw/         Aspen results (committed, expensive to regenerate)
 models/           trained surrogates (binaries gitignored, metrics committed)

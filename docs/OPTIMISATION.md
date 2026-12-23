@@ -353,13 +353,19 @@ dimensions, and a two-stage global-then-local strategy found designs the global 
 could not.
 
 **The trade-off is steep at the top.** 0.956 purity costs 264,796 cal/s and 0.999 purity
-costs 3,489,606, a **13-fold energy penalty for the last four percentage points**. Any
-purity specification above roughly 0.96 should be challenged, and a finishing step
-outside the column is almost certainly cheaper than buying the last points thermally.
+costs 3,489,606, a **13-fold energy penalty for the last four percentage points**. That is
+an energy statement only; utilities are about 1% of total annual cost.
 
-**There is a knee near 0.92 purity at about 211,000 cal/s**, and two of the three designs
-sitting there came from surrogate screening. That is the surrogate performing the role it
-is actually suited to.
+**There is an energy knee near 0.92 purity at about 211,000 cal/s**, and two of the three
+designs sitting there came from surrogate screening. That is the surrogate performing the
+role it is actually suited to.
+
+**The energy knee is not the economic optimum.** Cost per kilogram of product falls as
+purity rises, because cost is driven by acid conversion and the high-purity designs convert
+more acid. The cheapest converged design meeting a 0.95 purity specification is case 1130
+at 0.9961 purity and $3.84/kg, against $4.00/kg for the minimum-duty design that just meets
+0.95. `scripts/20_purity_spec.py` produces this analysis; README section 4.9 gives the full
+tables.
 
 ---
 
